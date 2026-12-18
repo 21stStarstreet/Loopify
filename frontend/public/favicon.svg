@@ -1,14 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <title>Loopify</title>
-  <!-- Two interlocking rings: one business's output looped into another's input. -->
-  <rect width="64" height="64" rx="6" fill="#3b1f0e"/>
-  <defs>
-    <clipPath id="lower-crossing">
-      <rect x="26" y="34" width="12" height="14"/>
-    </clipPath>
-  </defs>
-  <circle cx="39" cy="32" r="12" fill="none" stroke="#e8a067" stroke-width="6"/>
-  <circle cx="25" cy="32" r="12" fill="none" stroke="#d2693c" stroke-width="6"/>
-  <!-- redraw the right ring where it passes over the left one -->
-  <circle cx="39" cy="32" r="12" fill="none" stroke="#e8a067" stroke-width="6" clip-path="url(#lower-crossing)"/>
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<g>
+  <rect x="0.00" y="0.00" width="512.00" height="512.00" rx="84.00" fill="#3B1F0E"/>
+  <g transform="translate(256.000 256.000) scale(0.559041)">
+    <path d="M 106.72 133.18 A 259.50 259.50 0 1 0 -28.09 244.15 A 283.50 283.50 0 0 1 -119.75 157.46 A 157.50 157.50 0 1 1 15.05 87.36 A 133.50 133.50 0 0 0 106.72 133.18 Z" fill="#D2693C"/>
+    <path d="M -106.72 -133.18 A 259.50 259.50 0 1 0 28.09 -244.15 A 283.50 283.50 0 0 1 119.75 -157.46 A 157.50 157.50 0 1 1 -15.05 -87.36 A 133.50 133.50 0 0 0 -106.72 -133.18 Z" fill="#E8A067"/>
+  </g>
+</g>
 </svg>
