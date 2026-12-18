@@ -76,6 +76,8 @@ export interface MaterialNeed {
   created_at: string
 }
 
+export type MatchStatus = 'proposed' | 'accepted' | 'completed' | 'declined'
+
 export interface Match {
   id: number
   material_id: number
@@ -89,6 +91,7 @@ export interface Match {
   estimated_transport_cost_usd: number
   estimated_disposal_cost_avoided_usd: number
   estimated_co2e_saved_kg: number
+  status: MatchStatus
   created_at: string
 }
 
@@ -104,6 +107,8 @@ export interface ImpactSummary {
   total_co2e_saved_kg: number
   total_disposal_cost_avoided_usd: number
   total_transport_cost_usd: number
+  completed_matches: number
+  completed_co2e_saved_kg: number
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -118,21 +123,36 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>
 }
 
+function query(params: Record<string, string | number | undefined>): string {
+  const parts = Object.entries(params)
+    .filter(([, v]) => v !== undefined && v !== '')
+    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`)
+  return parts.length ? `?${parts.join('&')}` : ''
+}
+
 export const api = {
   listBusinesses: () => request<Business[]>('/businesses/'),
   createBusiness: (payload: Omit<Business, 'id' | 'created_at'>) =>
     request<Business>('/businesses/', { method: 'POST', body: JSON.stringify(payload) }),
 
-  listMaterials: () => request<Material[]>('/materials/'),
+  listMaterials: (filters?: { business_id?: number; category?: string; status?: string; q?: string }) =>
+    request<Material[]>(`/materials/${query(filters ?? {})}`),
   createMaterial: (payload: Omit<Material, 'id' | 'created_at' | 'status'>) =>
     request<Material>('/materials/', { method: 'POST', body: JSON.stringify(payload) }),
 
-  listNeeds: () => request<MaterialNeed[]>('/needs/'),
+  listNeeds: (filters?: { business_id?: number; status?: string }) =>
+    request<MaterialNeed[]>(`/needs/${query(filters ?? {})}`),
   createNeed: (payload: Omit<MaterialNeed, 'id' | 'created_at' | 'status'>) =>
     request<MaterialNeed>('/needs/', { method: 'POST', body: JSON.stringify(payload) }),
   findMatches: (needId: number) =>
     request<Match[]>(`/needs/${needId}/find-matches`, { method: 'POST' }),
 
-  listMatches: () => request<MatchDetail[]>('/matches/'),
+  listMatches: (filters?: { need_id?: number; material_id?: number; status?: string }) =>
+    request<MatchDetail[]>(`/matches/${query(filters ?? {})}`),
+  updateMatchStatus: (matchId: number, status: MatchStatus) =>
+    request<MatchDetail>(`/matches/${matchId}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    }),
   impactSummary: () => request<ImpactSummary>('/matches/summary/impact'),
 }
