@@ -1,6 +1,6 @@
 # Loopify backend
 
-FastAPI, SQLAlchemy, SQLite. Python 3.10+.
+FastAPI, SQLAlchemy, SQLite. Python 3.9+.
 
 ## Running locally
 

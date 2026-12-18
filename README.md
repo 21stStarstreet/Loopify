@@ -133,7 +133,7 @@ a few exchanges already accepted and completed.
 
 ## Running it
 
-Requirements: Python 3.10+, Node 20+.
+Requirements: Python 3.9+ (the macOS default works), Node 20+.
 
 ```bash
 # backend
