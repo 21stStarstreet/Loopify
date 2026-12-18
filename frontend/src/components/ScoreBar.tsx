@@ -1,18 +1,20 @@
 interface Props {
   label: string
   value: number // 0..1
-  colorClass?: string
 }
 
-export default function ScoreBar({ label, value, colorClass = 'bg-emerald-500' }: Props) {
+/** One column of a match's score ledger: label, value out of 100, and a hairline gauge. */
+export default function ScoreBar({ label, value }: Props) {
   const pct = Math.round(value * 100)
   return (
-    <div className="flex items-center gap-2 text-xs">
-      <span className="w-24 shrink-0 text-slate-500">{label}</span>
-      <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
-        <div className={`h-full rounded-full ${colorClass}`} style={{ width: `${pct}%` }} />
+    <div className="min-w-0">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="truncate text-[13px] text-ink-soft">{label}</span>
+        <span className="font-display text-lg font-semibold leading-none text-ink">{pct}</span>
       </div>
-      <span className="w-9 shrink-0 text-right font-medium text-slate-700">{pct}%</span>
+      <div className="mt-1.5 h-[3px] bg-rule-soft">
+        <div className="h-full bg-ink" style={{ width: `${pct}%` }} />
+      </div>
     </div>
   )
 }
