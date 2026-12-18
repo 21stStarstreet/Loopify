@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 
 from app import models, schemas
 from app.database import get_db
+from app.matching import find_matches_for_material, persist_match
 
 router = APIRouter(prefix="/materials", tags=["materials"])
 
@@ -49,3 +50,14 @@ def get_material(material_id: int, db: Session = Depends(get_db)):
     if material is None:
         raise HTTPException(status_code=404, detail="Material not found")
     return material
+
+
+@router.post("/{material_id}/find-matches", response_model=list[schemas.MatchOut])
+def find_matches(material_id: int, limit: int = 10, db: Session = Depends(get_db)):
+    """Run the matching engine from the supply side: rank the open needs this
+    material could fill, and persist them as proposed matches."""
+    material = db.get(models.Material, material_id)
+    if material is None:
+        raise HTTPException(status_code=404, detail="Material not found")
+    candidates = find_matches_for_material(db, material, limit=limit)
+    return [persist_match(db, c) for c in candidates]

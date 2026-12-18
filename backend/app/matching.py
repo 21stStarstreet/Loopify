@@ -295,6 +295,35 @@ def find_matches_for_need(db: Session, need: MaterialNeed, limit: int = 10) -> l
     return scored[:limit]
 
 
+def find_matches_for_material(db: Session, material: Material, limit: int = 10) -> list[ScoredCandidate]:
+    """The supply-side mirror of `find_matches_for_need`: score every open,
+    compatible need against one newly listed material, so a business that
+    lists surplus immediately sees who could use it instead of waiting for a
+    buyer to come looking."""
+    need_categories = list(_compatibility_map().get(material.category, {}).keys())
+
+    needs = (
+        db.query(MaterialNeed)
+        .filter(
+            MaterialNeed.category.in_(need_categories),
+            MaterialNeed.status == ListingStatus.LISTED,
+            MaterialNeed.business_id != material.business_id,
+        )
+        .all()
+    )
+
+    supplier = db.get(Business, material.business_id)
+    scored: list[ScoredCandidate] = []
+    for need in needs:
+        consumer = db.get(Business, need.business_id)
+        result = score_pair(material, need, supplier, consumer)
+        if result is not None:
+            scored.append(result)
+
+    scored.sort(key=lambda c: c.final_score, reverse=True)
+    return scored[:limit]
+
+
 @lru_cache(maxsize=1)
 def _compatibility_map():
     """Cached accessor for the category compatibility map (material -> {need: weight})."""
