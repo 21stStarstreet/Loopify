@@ -1,28 +1,28 @@
 @import "tailwindcss";
 
 /*
- * Loopify design tokens.
- * Cool, quiet surfaces (concrete and weighbridge-ticket paper) with
- * Euphrates-slate ink for structure. Color is reserved for material on the
- * move: a burnt-copper ramp for flows and actions, emerald for completed
- * exchanges and positive impact, a signal red only for regulated waste.
- * The copper never becomes a background, so the page stays out of the
- * cream-and-terracotta look. Structure comes from 1px rules, not shadows.
+ * Loopify design tokens: the Burnt Copper palette throughout.
+ * Warm copper-wash ground, espresso-brown ink and structure, a copper ramp
+ * for flows and actions, emerald for completed exchanges and positive
+ * impact, a cool signal red only for regulated waste. The header and the
+ * impact ledger sit on the darkest copper so the palette carries the page.
+ * Structure comes from 1px rules, not shadows.
  */
 @theme {
-  --color-concrete: #e6e7e2;
-  --color-paper: #fafaf7;
-  --color-ink: #1e3442;
-  --color-ink-soft: #4b5d68;
-  --color-ink-faint: #7d8a91;
-  --color-rule: #c4c8c1;
-  --color-rule-soft: #dcdfd8;
+  --color-concrete: #fce9d8;
+  --color-paper: #fff8f2;
+  --color-ink: #3b1f0e;
+  --color-ink-soft: #6a4a38;
+  --color-ink-faint: #9a7b68;
+  --color-rule: #e2c3a8;
+  --color-rule-soft: #f0dac6;
   --color-copper: #d2693c;
   --color-copper-light: #e8a067;
   --color-copper-deep: #a14e22;
   --color-copper-dark: #6a2e14;
   --color-copper-wash: #fce9d8;
   --color-oxide: #2e7d5b;
+  --color-oxide-light: #5ebe97;
   --color-oxide-wash: #d6f7e8;
   --color-signal: #a8323e;
   --color-signal-wash: #f6dee1;
@@ -44,7 +44,8 @@ html {
 }
 
 ::selection {
-  background: var(--color-copper-wash);
+  background: var(--color-copper-light);
+  color: var(--color-ink);
 }
 
 :focus-visible {
@@ -92,7 +93,7 @@ html {
 
 /* Map: grey the basemap so only Loopify's own marks are in color. */
 .loopify-map .leaflet-tile-pane {
-  filter: grayscale(1) contrast(0.85) brightness(1.08);
+  filter: grayscale(1) sepia(0.35) contrast(0.85) brightness(1.05);
 }
 .loopify-map {
   background: var(--color-concrete);
