@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app import models, schemas
+from app.allocation import allocate_one_to_one, totals
 from app.database import get_db
 
 router = APIRouter(prefix="/matches", tags=["matches"])
@@ -18,6 +19,7 @@ def _to_detail(match: models.Match) -> schemas.MatchDetail:
         quantity_fit_score=match.quantity_fit_score,
         final_score=match.final_score,
         distance_km=match.distance_km,
+        tons_diverted=match.tons_diverted,
         estimated_transport_cost_usd=match.estimated_transport_cost_usd,
         estimated_disposal_cost_avoided_usd=match.estimated_disposal_cost_avoided_usd,
         estimated_co2e_saved_kg=match.estimated_co2e_saved_kg,
@@ -114,23 +116,29 @@ def update_match_status(match_id: int, payload: schemas.MatchStatusUpdate, db: S
 
 @router.get("/summary/impact")
 def impact_summary(db: Session = Depends(get_db)):
-    """Aggregate impact across all recorded matches — the headline numbers
-    for a dashboard or pitch: total CO2e saved, total disposal cost avoided,
-    and how many matches contributed to them.
+    """Headline impact numbers, computed so they can't be inflated.
 
-    Totals cover every proposed match (the platform's identified potential);
-    `completed_matches` and `completed_co2e_saved_kg` isolate exchanges that
-    actually happened, since a pitch should be able to distinguish the two.
+    Several candidate matches usually compete for the same need (and the same
+    material can be a candidate for several needs), but each need can only be
+    filled once and each material only given away once. Summing every
+    candidate would count the same tons several times over, so:
+
+    - potential: a one-to-one allocation of materials to needs (see
+      app.allocation), i.e. what the platform could realistically divert
+      right now if the best non-conflicting matches all went ahead;
+    - committed: matches both sides have accepted or completed;
+    - realized: matches marked completed, i.e. exchanges that happened.
     """
     matches = db.query(models.Match).all()
-    completed = [m for m in matches if m.status == models.MatchStatus.COMPLETED]
+    potential = allocate_one_to_one(matches)
+    committed = [
+        m for m in matches if m.status in (models.MatchStatus.ACCEPTED, models.MatchStatus.COMPLETED)
+    ]
+    realized = [m for m in matches if m.status == models.MatchStatus.COMPLETED]
+
     return {
-        "total_matches": len(matches),
-        "total_co2e_saved_kg": round(sum(m.estimated_co2e_saved_kg for m in matches), 2),
-        "total_disposal_cost_avoided_usd": round(
-            sum(m.estimated_disposal_cost_avoided_usd for m in matches), 2
-        ),
-        "total_transport_cost_usd": round(sum(m.estimated_transport_cost_usd for m in matches), 2),
-        "completed_matches": len(completed),
-        "completed_co2e_saved_kg": round(sum(m.estimated_co2e_saved_kg for m in completed), 2),
+        "candidate_matches": len(matches),
+        "potential": totals(potential),
+        "committed": totals(committed),
+        "realized": totals(realized),
     }
