@@ -9,12 +9,12 @@ from app.models import ListingStatus, MaterialCategory, MaterialCondition
 
 
 class BusinessCreate(BaseModel):
-    name: str
-    sector: str
-    city: str
+    name: str = Field(min_length=1)
+    sector: str = Field(min_length=1)
+    city: str = Field(min_length=1)
     region: Optional[str] = None
-    latitude: float
-    longitude: float
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
     contact_email: Optional[str] = None
 
 
@@ -28,9 +28,9 @@ class MaterialCreate(BaseModel):
     business_id: int
     category: MaterialCategory
     subcategory: Optional[str] = None
-    description: str
+    description: str = Field(min_length=1)
     quantity_value: float = Field(gt=0)
-    quantity_unit: str
+    quantity_unit: str = Field(min_length=1)
     condition: MaterialCondition
 
 
@@ -52,10 +52,10 @@ class MaterialNeedCreate(BaseModel):
     business_id: int
     category: MaterialCategory
     subcategory: Optional[str] = None
-    description: str
+    description: str = Field(min_length=1)
     quantity_value: float = Field(gt=0)
-    quantity_unit: str
-    max_distance_km: float = 200.0
+    quantity_unit: str = Field(min_length=1)
+    max_distance_km: float = Field(default=200.0, gt=0)
 
 
 class MaterialNeedOut(BaseModel):
