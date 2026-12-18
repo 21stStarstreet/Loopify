@@ -13,7 +13,7 @@ export default function ScoreBar({ label, value }: Props) {
         <span className="font-display text-lg font-semibold leading-none text-ink">{pct}</span>
       </div>
       <div className="mt-1.5 h-[3px] bg-rule-soft">
-        <div className="h-full bg-ink" style={{ width: `${pct}%` }} />
+        <div className="h-full bg-copper" style={{ width: `${pct}%` }} />
       </div>
     </div>
   )

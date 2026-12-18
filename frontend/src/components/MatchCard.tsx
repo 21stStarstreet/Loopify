@@ -148,7 +148,7 @@ export default function MatchCard({ match, onStatusChange }: Props) {
         <div className="flex flex-wrap items-center gap-3 border-t border-rule-soft px-5 py-3">
           {canAct && match.status === 'proposed' && (
             <>
-              <button type="button" disabled={updating} onClick={() => transition('accepted')} className="btn-primary px-3 py-1.5 text-sm">
+              <button type="button" disabled={updating} onClick={() => transition('accepted')} className="btn-copper px-3 py-1.5 text-sm">
                 Accept exchange
               </button>
               <button type="button" disabled={updating} onClick={() => transition('declined')} className="btn-quiet px-3 py-1.5 text-sm">
@@ -158,7 +158,7 @@ export default function MatchCard({ match, onStatusChange }: Props) {
           )}
           {canAct && match.status === 'accepted' && (
             <>
-              <button type="button" disabled={updating} onClick={() => transition('completed')} className="btn-primary px-3 py-1.5 text-sm">
+              <button type="button" disabled={updating} onClick={() => transition('completed')} className="btn-copper px-3 py-1.5 text-sm">
                 Mark as delivered
               </button>
               <button type="button" disabled={updating} onClick={() => transition('declined')} className="btn-quiet px-3 py-1.5 text-sm">
