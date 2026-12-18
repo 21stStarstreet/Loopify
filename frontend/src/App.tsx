@@ -1,0 +1,72 @@
+import { useEffect, useState } from 'react'
+import { api, type Business } from './api'
+import Dashboard from './components/Dashboard'
+import MaterialForm from './components/MaterialForm'
+import NeedForm from './components/NeedForm'
+
+type Tab = 'dashboard' | 'material' | 'need'
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'dashboard', label: 'Dashboard' },
+  { id: 'material', label: 'List material' },
+  { id: 'need', label: 'Post a need' },
+]
+
+function App() {
+  const [tab, setTab] = useState<Tab>('dashboard')
+  const [businesses, setBusinesses] = useState<Business[]>([])
+
+  useEffect(() => {
+    api.listBusinesses().then(setBusinesses).catch(() => setBusinesses([]))
+  }, [])
+
+  function handleBusinessCreated(b: Business) {
+    setBusinesses((prev) => [...prev, b])
+  }
+
+  return (
+    <div className="min-h-screen">
+      <header className="border-b border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-4xl items-center justify-between px-6 py-5">
+          <div>
+            <h1 className="text-xl font-bold text-slate-900">
+              Loop<span className="text-emerald-600">ify</span>
+            </h1>
+            <p className="text-xs text-slate-500">
+              Turning one business's waste into another's raw material.
+            </p>
+          </div>
+          <nav className="flex gap-1 rounded-lg bg-slate-100 p-1">
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                onClick={() => setTab(t.id)}
+                className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
+                  tab === t.id
+                    ? 'bg-white text-emerald-700 shadow-sm'
+                    : 'text-slate-500 hover:text-slate-700'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </nav>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-4xl px-6 py-8">
+        {tab === 'dashboard' && <Dashboard />}
+        {tab === 'material' && (
+          <MaterialForm
+            businesses={businesses}
+            onBusinessCreated={handleBusinessCreated}
+            onCreated={() => setTab('dashboard')}
+          />
+        )}
+        {tab === 'need' && <NeedForm businesses={businesses} onBusinessCreated={handleBusinessCreated} />}
+      </main>
+    </div>
+  )
+}
+
+export default App

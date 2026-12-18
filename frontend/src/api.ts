@@ -1,0 +1,138 @@
+// Typed client for the Loopify API. Mirrors backend/app/schemas.py.
+
+const API_BASE = import.meta.env.VITE_API_BASE ?? 'http://localhost:8000'
+
+export type MaterialCategory =
+  | 'wood'
+  | 'metal'
+  | 'textile'
+  | 'plastic'
+  | 'glass'
+  | 'paper_cardboard'
+  | 'organic'
+  | 'chemical'
+  | 'electronic'
+  | 'construction_debris'
+  | 'other'
+
+export const MATERIAL_CATEGORIES: { value: MaterialCategory; label: string }[] = [
+  { value: 'wood', label: 'Wood' },
+  { value: 'metal', label: 'Metal' },
+  { value: 'textile', label: 'Textile' },
+  { value: 'plastic', label: 'Plastic' },
+  { value: 'glass', label: 'Glass' },
+  { value: 'paper_cardboard', label: 'Paper / Cardboard' },
+  { value: 'organic', label: 'Organic' },
+  { value: 'chemical', label: 'Chemical' },
+  { value: 'electronic', label: 'Electronic' },
+  { value: 'construction_debris', label: 'Construction debris' },
+  { value: 'other', label: 'Other' },
+]
+
+export type MaterialCondition = 'offcut' | 'scrap' | 'surplus_new' | 'used_functional'
+
+export const MATERIAL_CONDITIONS: { value: MaterialCondition; label: string }[] = [
+  { value: 'offcut', label: 'Offcut (clean production leftover)' },
+  { value: 'scrap', label: 'Scrap (process byproduct)' },
+  { value: 'surplus_new', label: 'Surplus / unused stock' },
+  { value: 'used_functional', label: 'Used but functional' },
+]
+
+export interface Business {
+  id: number
+  name: string
+  sector: string
+  city: string
+  region?: string | null
+  latitude: number
+  longitude: number
+  contact_email?: string | null
+  created_at: string
+}
+
+export interface Material {
+  id: number
+  business_id: number
+  category: MaterialCategory
+  subcategory?: string | null
+  description: string
+  quantity_value: number
+  quantity_unit: string
+  condition: MaterialCondition
+  status: string
+  created_at: string
+}
+
+export interface MaterialNeed {
+  id: number
+  business_id: number
+  category: MaterialCategory
+  subcategory?: string | null
+  description: string
+  quantity_value: number
+  quantity_unit: string
+  max_distance_km: number
+  status: string
+  created_at: string
+}
+
+export interface Match {
+  id: number
+  material_id: number
+  need_id: number
+  rule_score: number
+  semantic_score: number
+  proximity_score: number
+  quantity_fit_score: number
+  final_score: number
+  distance_km: number
+  estimated_transport_cost_usd: number
+  estimated_disposal_cost_avoided_usd: number
+  estimated_co2e_saved_kg: number
+  created_at: string
+}
+
+export interface MatchDetail extends Match {
+  material: Material
+  need: MaterialNeed
+  supplier: Business
+  consumer: Business
+}
+
+export interface ImpactSummary {
+  total_matches: number
+  total_co2e_saved_kg: number
+  total_disposal_cost_avoided_usd: number
+  total_transport_cost_usd: number
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${API_BASE}${path}`, {
+    headers: { 'Content-Type': 'application/json' },
+    ...init,
+  })
+  if (!res.ok) {
+    const body = await res.text()
+    throw new Error(`${res.status} ${res.statusText}: ${body}`)
+  }
+  return res.json() as Promise<T>
+}
+
+export const api = {
+  listBusinesses: () => request<Business[]>('/businesses/'),
+  createBusiness: (payload: Omit<Business, 'id' | 'created_at'>) =>
+    request<Business>('/businesses/', { method: 'POST', body: JSON.stringify(payload) }),
+
+  listMaterials: () => request<Material[]>('/materials/'),
+  createMaterial: (payload: Omit<Material, 'id' | 'created_at' | 'status'>) =>
+    request<Material>('/materials/', { method: 'POST', body: JSON.stringify(payload) }),
+
+  listNeeds: () => request<MaterialNeed[]>('/needs/'),
+  createNeed: (payload: Omit<MaterialNeed, 'id' | 'created_at' | 'status'>) =>
+    request<MaterialNeed>('/needs/', { method: 'POST', body: JSON.stringify(payload) }),
+  findMatches: (needId: number) =>
+    request<Match[]>(`/needs/${needId}/find-matches`, { method: 'POST' }),
+
+  listMatches: () => request<MatchDetail[]>('/matches/'),
+  impactSummary: () => request<ImpactSummary>('/matches/summary/impact'),
+}
