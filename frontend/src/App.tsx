@@ -3,13 +3,17 @@ import { api, type Business } from './api'
 import Dashboard from './components/Dashboard'
 import MaterialForm from './components/MaterialForm'
 import NeedForm from './components/NeedForm'
+import MaterialsBrowser from './components/MaterialsBrowser'
+import BusinessView from './components/BusinessView'
 
-type Tab = 'dashboard' | 'material' | 'need'
+type Tab = 'dashboard' | 'browse' | 'material' | 'need' | 'business'
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'dashboard', label: 'Dashboard' },
+  { id: 'browse', label: 'Browse materials' },
   { id: 'material', label: 'List material' },
   { id: 'need', label: 'Post a need' },
+  { id: 'business', label: 'My business' },
 ]
 
 function App() {
@@ -56,6 +60,7 @@ function App() {
 
       <main className="mx-auto max-w-4xl px-6 py-8">
         {tab === 'dashboard' && <Dashboard />}
+        {tab === 'browse' && <MaterialsBrowser businesses={businesses} />}
         {tab === 'material' && (
           <MaterialForm
             businesses={businesses}
@@ -64,6 +69,7 @@ function App() {
           />
         )}
         {tab === 'need' && <NeedForm businesses={businesses} onBusinessCreated={handleBusinessCreated} />}
+        {tab === 'business' && <BusinessView businesses={businesses} />}
       </main>
     </div>
   )
