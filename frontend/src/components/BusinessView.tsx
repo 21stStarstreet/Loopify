@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, type Business, type Material, type MaterialNeed, type MatchDetail } from '../api'
 import MatchCard from './MatchCard'
+import ScreeningPanel from './ScreeningPanel'
 
 interface Props {
   businesses: Business[]
@@ -121,12 +122,14 @@ export default function BusinessView({ businesses }: Props) {
             ) : (
               <div className="space-y-2">
                 {needs.map((n) => (
-                  <ListingRow
-                    key={n.id}
-                    label={`${n.category.replace('_', ' ')}${n.subcategory ? ` · ${n.subcategory}` : ''}`}
-                    status={n.status}
-                    meta={`${n.quantity_value} ${n.quantity_unit} · within ${n.max_distance_km} km`}
-                  />
+                  <div key={n.id} className="space-y-1.5">
+                    <ListingRow
+                      label={`${n.category.replace('_', ' ')}${n.subcategory ? ` · ${n.subcategory}` : ''}`}
+                      status={n.status}
+                      meta={`${n.quantity_value} ${n.quantity_unit} · within ${n.max_distance_km} km`}
+                    />
+                    {n.status === 'listed' && <ScreeningPanel needId={n.id} />}
+                  </div>
                 ))}
               </div>
             )}

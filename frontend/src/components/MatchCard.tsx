@@ -24,6 +24,7 @@ interface Props {
 
 export default function MatchCard({ match, onStatusChange }: Props) {
   const [updating, setUpdating] = useState(false)
+  const [showWhy, setShowWhy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   async function transition(status: MatchStatus) {
@@ -73,6 +74,29 @@ export default function MatchCard({ match, onStatusChange }: Props) {
         <ScoreBar label="Proximity" value={match.proximity_score} colorClass="bg-amber-500" />
         <ScoreBar label="Quantity fit" value={match.quantity_fit_score} colorClass="bg-emerald-500" />
       </div>
+
+      {match.quality_note && (
+        <p className="mt-2 rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-800">{match.quality_note}</p>
+      )}
+
+      {match.reasons?.length > 0 && (
+        <div className="mt-2">
+          <button
+            type="button"
+            onClick={() => setShowWhy((v) => !v)}
+            className="text-xs font-medium text-emerald-700 hover:text-emerald-800"
+          >
+            {showWhy ? 'Hide reasoning' : 'Why this match?'}
+          </button>
+          {showWhy && (
+            <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-xs text-slate-600">
+              {match.reasons.map((r) => (
+                <li key={r}>{r}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       <div className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-100 pt-3 text-center">
         <div>

@@ -92,6 +92,8 @@ export interface Match {
   estimated_transport_cost_usd: number
   estimated_disposal_cost_avoided_usd: number
   estimated_co2e_saved_kg: number
+  similarity_backend: string
+  quality_note: string | null
   status: MatchStatus
   created_at: string
 }
@@ -101,6 +103,33 @@ export interface MatchDetail extends Match {
   need: MaterialNeed
   supplier: Business
   consumer: Business
+  reasons: string[]
+}
+
+export type ScreeningCode =
+  | 'match'
+  | 'weak_fit'
+  | 'description_mismatch'
+  | 'out_of_range'
+  | 'incompatible_category'
+
+export interface ScreeningEntry {
+  material: Material
+  supplier: Business
+  accepted: boolean
+  code: ScreeningCode
+  reason: string
+  distance_km: number | null
+  final_score: number | null
+  semantic_score: number | null
+}
+
+export interface ScreeningReport {
+  need_id: number
+  screened: number
+  proposed: number
+  ruled_out: Partial<Record<ScreeningCode, number>>
+  entries: ScreeningEntry[]
 }
 
 export interface ImpactTotals {
@@ -153,6 +182,7 @@ export const api = {
     request<MaterialNeed[]>(`/needs/${query(filters ?? {})}`),
   createNeed: (payload: Omit<MaterialNeed, 'id' | 'created_at' | 'status'>) =>
     request<MaterialNeed>('/needs/', { method: 'POST', body: JSON.stringify(payload) }),
+  screening: (needId: number) => request<ScreeningReport>(`/needs/${needId}/screening`),
   findMatches: (needId: number) =>
     request<Match[]>(`/needs/${needId}/find-matches`, { method: 'POST' }),
 

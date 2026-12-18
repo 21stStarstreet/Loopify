@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { api, MATERIAL_CATEGORIES, type Business, type MatchDetail } from '../api'
 import BusinessPicker from './BusinessPicker'
 import MatchCard from './MatchCard'
+import ScreeningPanel from './ScreeningPanel'
 
 interface Props {
   businesses: Business[]
@@ -19,6 +20,7 @@ export default function NeedForm({ businesses, onBusinessCreated }: Props) {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [results, setResults] = useState<MatchDetail[] | null>(null)
+  const [postedNeedId, setPostedNeedId] = useState<number | null>(null)
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -37,8 +39,8 @@ export default function NeedForm({ businesses, onBusinessCreated }: Props) {
         max_distance_km: parseFloat(maxDistance),
       })
       await api.findMatches(need.id)
-      const allMatches = await api.listMatches()
-      setResults(allMatches.filter((m) => m.need_id === need.id))
+      setPostedNeedId(need.id)
+      setResults(await api.listMatches({ need_id: need.id }))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to find matches')
     } finally {
@@ -150,6 +152,7 @@ export default function NeedForm({ businesses, onBusinessCreated }: Props) {
               list materials, Loopify will find them automatically.
             </p>
           )}
+          {postedNeedId !== null && <ScreeningPanel needId={postedNeedId} />}
           {results
             .sort((a, b) => b.final_score - a.final_score)
             .map((m) => (
