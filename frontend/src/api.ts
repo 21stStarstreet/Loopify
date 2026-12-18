@@ -146,6 +146,8 @@ export const api = {
     request<Material[]>(`/materials/${query(filters ?? {})}`),
   createMaterial: (payload: Omit<Material, 'id' | 'created_at' | 'status'>) =>
     request<Material>('/materials/', { method: 'POST', body: JSON.stringify(payload) }),
+  findNeedsForMaterial: (materialId: number) =>
+    request<Match[]>(`/materials/${materialId}/find-matches`, { method: 'POST' }),
 
   listNeeds: (filters?: { business_id?: number; status?: string }) =>
     request<MaterialNeed[]>(`/needs/${query(filters ?? {})}`),

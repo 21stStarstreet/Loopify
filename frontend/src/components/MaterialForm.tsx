@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { api, MATERIAL_CATEGORIES, MATERIAL_CONDITIONS, type Business, type Material } from '../api'
+import { api, MATERIAL_CATEGORIES, MATERIAL_CONDITIONS, type Business, type Material, type MatchDetail } from '../api'
 import BusinessPicker from './BusinessPicker'
+import MatchCard from './MatchCard'
 
 interface Props {
   businesses: Business[]
@@ -19,6 +20,7 @@ export default function MaterialForm({ businesses, onBusinessCreated, onCreated 
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
+  const [results, setResults] = useState<MatchDetail[] | null>(null)
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -26,6 +28,7 @@ export default function MaterialForm({ businesses, onBusinessCreated, onCreated 
     setSubmitting(true)
     setError(null)
     setSuccess(false)
+    setResults(null)
     try {
       const material = await api.createMaterial({
         business_id: businessId,
@@ -37,6 +40,11 @@ export default function MaterialForm({ businesses, onBusinessCreated, onCreated 
         condition,
       })
       onCreated(material)
+      // Supply-side matching: show right away which open needs this
+      // material could fill, instead of waiting for a buyer to search.
+      await api.findNeedsForMaterial(material.id)
+      const forMaterial = await api.listMatches({ material_id: material.id })
+      setResults(forMaterial)
       setSuccess(true)
       setSubcategory('')
       setDescription('')
@@ -49,7 +57,8 @@ export default function MaterialForm({ businesses, onBusinessCreated, onCreated 
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4 max-w-xl">
+    <div className="max-w-xl space-y-6">
+    <form onSubmit={handleSubmit} className="space-y-4">
       <div>
         <label className="label">Your business</label>
         <BusinessPicker
@@ -130,7 +139,7 @@ export default function MaterialForm({ businesses, onBusinessCreated, onCreated 
       </div>
 
       {error && <p className="text-sm text-red-600">{error}</p>}
-      {success && <p className="text-sm text-emerald-700">Material listed.</p>}
+      {success && <p className="text-sm text-emerald-700">Material listed and matched against open needs.</p>}
 
       <button
         type="submit"
@@ -140,5 +149,31 @@ export default function MaterialForm({ businesses, onBusinessCreated, onCreated 
         {submitting ? 'Listing...' : 'List material'}
       </button>
     </form>
+
+      {results !== null && (
+        <div className="space-y-3">
+          <h3 className="text-sm font-semibold text-slate-700">
+            {results.length > 0
+              ? `${results.length} business(es) could use this material`
+              : 'No open need fits this material yet'}
+          </h3>
+          {results.length === 0 && (
+            <p className="text-sm text-slate-500">
+              It stays listed: as soon as a compatible business within range posts a need,
+              Loopify will propose this material to them.
+            </p>
+          )}
+          {results.map((m) => (
+            <MatchCard
+              key={m.id}
+              match={m}
+              onStatusChange={(updated) =>
+                setResults((prev) => prev?.map((r) => (r.id === updated.id ? updated : r)) ?? prev)
+              }
+            />
+          ))}
+        </div>
+      )}
+    </div>
   )
 }
