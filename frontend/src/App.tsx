@@ -60,7 +60,7 @@ function App() {
           <MaterialForm
             businesses={businesses}
             onBusinessCreated={handleBusinessCreated}
-            onCreated={() => setTab('dashboard')}
+            onCreated={() => {}}
           />
         )}
         {tab === 'need' && <NeedForm businesses={businesses} onBusinessCreated={handleBusinessCreated} />}
