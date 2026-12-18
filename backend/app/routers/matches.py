@@ -5,6 +5,8 @@ from app import models, schemas
 from app.allocation import allocate_one_to_one, totals
 from app.database import get_db
 from app.explain import explain_match
+from app.impact import METHODOLOGY
+from app.taxonomy import compliance_note
 
 router = APIRouter(prefix="/matches", tags=["matches"])
 
@@ -33,6 +35,7 @@ def _to_detail(match: models.Match) -> schemas.MatchDetail:
         supplier=match.material.business,
         consumer=match.need.business,
         reasons=explain_match(match),
+        compliance_note=compliance_note(match.material.category),
     )
 
 
@@ -140,9 +143,25 @@ def impact_summary(db: Session = Depends(get_db)):
     ]
     realized = [m for m in matches if m.status == models.MatchStatus.COMPLETED]
 
+    needs = db.query(models.MaterialNeed).all()
+    filled = {m.need_id for m in committed}
+    committed_distances = sorted(m.distance_km for m in committed)
+    median_distance = (
+        committed_distances[len(committed_distances) // 2] if committed_distances else None
+    )
     return {
         "candidate_matches": len(matches),
+        "needs_posted": len(needs),
+        "needs_filled": len(filled),
+        "median_committed_distance_km": median_distance,
         "potential": totals(potential),
         "committed": totals(committed),
         "realized": totals(realized),
     }
+
+
+@router.get("/summary/methodology")
+def impact_methodology():
+    """How every impact number is produced: formula, factors, sources,
+    success metrics and limitations."""
+    return METHODOLOGY

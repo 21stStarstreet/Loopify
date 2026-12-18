@@ -35,8 +35,9 @@ def haversine_distance_km(lat1: float, lon1: float, lat2: float, lon2: float) ->
 TRANSPORT_COST_USD_PER_TON_KM = 0.12
 
 # Average diesel truck freight emissions, in kg CO2e per ton-kilometer.
-# Consistent with commonly cited road-freight emission factors (~0.1 kg
-# CO2e/ton-km for a loaded diesel truck).
+# UK Government (DESNZ/BEIS) GHG conversion factors give roughly 0.097-0.114
+# kg CO2e per tonne-km for an average-laden diesel HGV across recent years
+# (0.097 in the 2023 set); 0.10 is used as a round central value.
 TRANSPORT_EMISSIONS_KG_CO2E_PER_TON_KM = 0.10
 
 # Typical landfill/incineration tipping (disposal) cost avoided, and the
@@ -124,3 +125,48 @@ def estimate_impact(
         "estimated_disposal_cost_avoided_usd": round(disposal_cost_avoided, 2),
         "estimated_co2e_saved_kg": round(net_co2e_saved, 2),
     }
+
+
+# Human-readable description of how every number on the platform is
+# produced, served by the API so the dashboard can show it next to the
+# figures it explains.
+METHODOLOGY = {
+    "formula": (
+        "Net CO2e saved = tons diverted x avoided-emissions factor (by category) "
+        "- tons diverted x distance x truck emissions factor. "
+        "Tons diverted = the smaller of the quantity offered and the quantity needed."
+    ),
+    "transport": {
+        "emissions_kg_co2e_per_ton_km": TRANSPORT_EMISSIONS_KG_CO2E_PER_TON_KM,
+        "cost_usd_per_ton_km": TRANSPORT_COST_USD_PER_TON_KM,
+        "source": "UK Government GHG conversion factors (DESNZ/BEIS), average-laden diesel HGV, "
+        "approx. 0.097-0.114 kg CO2e per tonne-km; cost is an order-of-magnitude short-haul trucking rate.",
+    },
+    "avoided_emissions": {
+        "factors_kg_co2e_per_ton": {c.value: v for c, v in DISPOSAL_EMISSIONS_KG_CO2E_PER_TON.items()},
+        "source": "Conservative, order-of-magnitude values informed by the recycling-versus-landfill "
+        "differences in the US EPA Waste Reduction Model (WARM): avoided virgin production for metals "
+        "and plastics, avoided landfill methane for wood, paper and organics.",
+    },
+    "disposal_cost": {
+        "usd_per_ton": {c.value: v for c, v in DISPOSAL_COST_USD_PER_TON.items()},
+        "source": "Typical landfill/incineration tipping fees by material class; varies by region and "
+        "facility, applied uniformly so matches stay comparable.",
+    },
+    "unit_conversion": {
+        "tons_per_unit": TON_CONVERSION,
+        "note": "m3 and piece conversions are rough averages; listings in kg or tons are exact.",
+    },
+    "success_metrics": [
+        "Tons diverted from disposal (potential, committed, realized)",
+        "Net CO2e saved after transport",
+        "Disposal cost avoided for suppliers",
+        "Share of posted needs filled by a committed exchange",
+        "Median distance of committed exchanges (shorter means more local loops)",
+    ],
+    "limitations": [
+        "Figures are estimates made before an exchange happens, not measurements.",
+        "Potential impact uses a one-to-one allocation so competing candidates are never double counted.",
+        "Avoided-emission factors assume the material would otherwise be landfilled or incinerated.",
+    ],
+}
