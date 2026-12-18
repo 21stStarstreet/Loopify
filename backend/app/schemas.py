@@ -5,7 +5,7 @@ from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.models import ListingStatus, MaterialCategory, MaterialCondition
+from app.models import ListingStatus, MaterialCategory, MaterialCondition, MatchStatus
 
 
 class BusinessCreate(BaseModel):
@@ -86,7 +86,12 @@ class MatchOut(BaseModel):
     estimated_transport_cost_usd: float
     estimated_disposal_cost_avoided_usd: float
     estimated_co2e_saved_kg: float
+    status: MatchStatus
     created_at: datetime
+
+
+class MatchStatusUpdate(BaseModel):
+    status: MatchStatus
 
 
 class MatchDetail(MatchOut):

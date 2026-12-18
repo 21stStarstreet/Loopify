@@ -58,6 +58,17 @@ class ListingStatus(str, enum.Enum):
     ARCHIVED = "archived"
 
 
+class MatchStatus(str, enum.Enum):
+    """Lifecycle of a single proposed pairing, independent of the listing
+    statuses above: a listing can have several proposed matches at once, but
+    only one of them can be accepted/completed."""
+
+    PROPOSED = "proposed"  # suggested by the matching engine, not yet acted on
+    ACCEPTED = "accepted"  # the two businesses agreed to the exchange
+    COMPLETED = "completed"  # the exchange actually happened
+    DECLINED = "declined"  # one side turned it down; listings stay open
+
+
 class Business(Base):
     __tablename__ = "businesses"
 
@@ -153,6 +164,8 @@ class Match(Base):
     estimated_transport_cost_usd = Column(Float, nullable=False)
     estimated_disposal_cost_avoided_usd = Column(Float, nullable=False)
     estimated_co2e_saved_kg = Column(Float, nullable=False)
+
+    status = Column(Enum(MatchStatus), default=MatchStatus.PROPOSED, nullable=False)
 
     created_at = Column(DateTime, default=datetime.utcnow)
 
