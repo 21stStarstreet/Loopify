@@ -10,8 +10,13 @@ export default function MatchCard({ match }: { match: MatchDetail }) {
             {match.supplier.name} <span className="text-slate-400">→</span> {match.consumer.name}
           </p>
           <p className="mt-0.5 text-xs text-slate-500">
-            {match.material.category.replace('_', ' ')} · {match.material.subcategory} ·{' '}
-            {match.distance_km} km away
+            {[
+              match.material.category.replace('_', ' '),
+              match.material.subcategory,
+              `${match.distance_km} km away`,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           </p>
         </div>
         <div className="shrink-0 rounded-full bg-emerald-50 px-3 py-1 text-center">
