@@ -10,6 +10,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource/barlow": "^5.3.1",
+    "@fontsource/barlow-condensed": "^5.3.1",
     "@tailwindcss/vite": "^4.3.5",
     "leaflet": "^1.9.4",
     "react": "^19.3.1",
