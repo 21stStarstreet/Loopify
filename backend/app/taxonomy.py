@@ -20,6 +20,7 @@ to itself with weight 1.0 (the most direct reuse case: wood offcuts used by
 another woodworking business).
 """
 
+from typing import Optional
 from app.models import MaterialCategory as C
 
 COMPATIBILITY: dict[C, dict[C, float]] = {
@@ -100,5 +101,5 @@ REGULATED_CATEGORIES: dict[C, str] = {
 }
 
 
-def compliance_note(category: C) -> str | None:
+def compliance_note(category: C) -> Optional[str]:
     return REGULATED_CATEGORIES.get(category)

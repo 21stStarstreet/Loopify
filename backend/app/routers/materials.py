@@ -1,3 +1,4 @@
+from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
@@ -23,10 +24,10 @@ def create_material(payload: schemas.MaterialCreate, db: Session = Depends(get_d
 
 @router.get("/", response_model=list[schemas.MaterialOut])
 def list_materials(
-    status: models.ListingStatus | None = None,
-    category: models.MaterialCategory | None = None,
-    business_id: int | None = None,
-    q: str | None = None,
+    status: Optional[models.ListingStatus] = None,
+    category: Optional[models.MaterialCategory] = None,
+    business_id: Optional[int] = None,
+    q: Optional[str] = None,
     db: Session = Depends(get_db),
 ):
     query = db.query(models.Material)

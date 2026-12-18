@@ -41,6 +41,7 @@ calibration range, documented below and checked by app/evaluate.py.
 
 from __future__ import annotations
 
+from typing import Optional
 import logging
 import os
 import threading
@@ -174,7 +175,7 @@ def similarity_backend() -> str:
 # ---------------------------------------------------------------------------
 
 
-def _text_for_embedding(category: str, subcategory: str | None, description: str) -> str:
+def _text_for_embedding(category: str, subcategory: Optional[str], description: str) -> str:
     parts = [category.replace("_", " ")]
     if subcategory:
         parts.append(subcategory)
@@ -247,7 +248,7 @@ class ScoredCandidate:
     distance_km: float
     impact: dict[str, float]
     similarity_backend: str = "tfidf"
-    quality_note: str | None = None
+    quality_note: Optional[str] = None
 
 
 @dataclass
@@ -259,9 +260,9 @@ class PairEvaluation:
     accepted: bool
     code: str  # "match" | "incompatible_category" | "out_of_range" | "description_mismatch" | "weak_fit"
     reason: str
-    distance_km: float | None = None
+    distance_km: Optional[float] = None
     scores: dict[str, float] = field(default_factory=dict)
-    candidate: ScoredCandidate | None = None
+    candidate: Optional[ScoredCandidate] = None
 
 
 def evaluate_pair(material: Material, need: MaterialNeed, supplier: Business, consumer: Business) -> PairEvaluation:
@@ -333,7 +334,7 @@ def evaluate_pair(material: Material, need: MaterialNeed, supplier: Business, co
     )
 
 
-def score_pair(material: Material, need: MaterialNeed, supplier: Business, consumer: Business) -> ScoredCandidate | None:
+def score_pair(material: Material, need: MaterialNeed, supplier: Business, consumer: Business) -> Optional[ScoredCandidate]:
     """Score one pair; None if it fails any filter."""
     return evaluate_pair(material, need, supplier, consumer).candidate
 

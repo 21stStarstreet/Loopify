@@ -1,3 +1,4 @@
+from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
@@ -23,8 +24,8 @@ def create_need(payload: schemas.MaterialNeedCreate, db: Session = Depends(get_d
 
 @router.get("/", response_model=list[schemas.MaterialNeedOut])
 def list_needs(
-    business_id: int | None = None,
-    status: models.ListingStatus | None = None,
+    business_id: Optional[int] = None,
+    status: Optional[models.ListingStatus] = None,
     db: Session = Depends(get_db),
 ):
     query = db.query(models.MaterialNeed)

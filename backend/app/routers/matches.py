@@ -1,3 +1,4 @@
+from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
@@ -52,9 +53,9 @@ _ALLOWED_TRANSITIONS: dict[models.MatchStatus, set[models.MatchStatus]] = {
 
 @router.get("/", response_model=list[schemas.MatchDetail])
 def list_matches(
-    need_id: int | None = None,
-    material_id: int | None = None,
-    status: models.MatchStatus | None = None,
+    need_id: Optional[int] = None,
+    material_id: Optional[int] = None,
+    status: Optional[models.MatchStatus] = None,
     db: Session = Depends(get_db),
 ):
     query = db.query(models.Match)

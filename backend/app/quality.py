@@ -13,6 +13,7 @@ why a seemingly close match was ranked down.
 
 from __future__ import annotations
 
+from typing import Optional
 from app.matching_text import normalize_text
 
 # Stems that signal the buyer requires clean / single-type input.
@@ -36,7 +37,7 @@ CONTAMINATION_NEGATIONS = (
 PURITY_PENALTY = 0.75
 
 
-def purity_check(need_text: str, material_text: str) -> tuple[float, str | None]:
+def purity_check(need_text: str, material_text: str) -> tuple[float, Optional[str]]:
     """Return (multiplier, reason). Multiplier is 1.0 when nothing applies."""
     need = normalize_text(need_text)
     material = normalize_text(material_text)
