@@ -31,7 +31,7 @@ function App() {
   return (
     <div className="min-h-screen">
       <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-4xl items-center justify-between px-6 py-5">
+        <div className="mx-auto flex max-w-4xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-5">
           <div>
             <h1 className="text-xl font-bold text-slate-900">
               Loop<span className="text-emerald-600">ify</span>
@@ -40,12 +40,12 @@ function App() {
               Turning one business's waste into another's raw material.
             </p>
           </div>
-          <nav className="flex gap-1 rounded-lg bg-slate-100 p-1">
+          <nav className="flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1">
             {TABS.map((t) => (
               <button
                 key={t.id}
                 onClick={() => setTab(t.id)}
-                className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
+                className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium transition ${
                   tab === t.id
                     ? 'bg-white text-emerald-700 shadow-sm'
                     : 'text-slate-500 hover:text-slate-700'
@@ -58,7 +58,7 @@ function App() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-4xl px-6 py-8">
+      <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
         {tab === 'dashboard' && <Dashboard />}
         {tab === 'browse' && <MaterialsBrowser businesses={businesses} />}
         {tab === 'material' && (
