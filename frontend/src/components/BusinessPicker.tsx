@@ -24,8 +24,7 @@ export default function BusinessPicker({ businesses, value, onChange, onCreated 
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  async function handleCreate(e: React.FormEvent) {
-    e.preventDefault()
+  async function handleCreate() {
     setSubmitting(true)
     setError(null)
     try {
@@ -49,82 +48,54 @@ export default function BusinessPicker({ businesses, value, onChange, onCreated 
     }
   }
 
+  const field = (key: keyof typeof form, label: string, opts: { type?: string; required?: boolean; wide?: boolean; placeholder?: string } = {}) => (
+    <div className={opts.wide ? 'sm:col-span-2' : ''}>
+      <label className="label" htmlFor={`new-business-${key}`}>
+        {label}
+        {!opts.required && <span className="font-normal text-ink-faint"> (optional)</span>}
+      </label>
+      <input
+        id={`new-business-${key}`}
+        type={opts.type ?? 'text'}
+        step={opts.type === 'number' ? 'any' : undefined}
+        placeholder={opts.placeholder}
+        className="input"
+        value={form[key]}
+        onChange={(e) => setForm({ ...form, [key]: e.target.value })}
+      />
+    </div>
+  )
+
   if (creating) {
+    // Rendered inside the listing form, so this is a fieldset with its own
+    // button rather than a nested <form> (which HTML does not allow).
     return (
-      <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-4 space-y-3">
-        <div className="flex items-center justify-between">
-          <h4 className="text-sm font-semibold text-emerald-900">New business</h4>
+      <fieldset className="border border-rule bg-concrete/40 p-4">
+        <legend className="px-1 font-display text-lg font-semibold text-ink">New business</legend>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {field('name', 'Business name', { required: true, wide: true })}
+          {field('sector', 'What the business does', { required: true, wide: true, placeholder: 'Sawmill, foundry, bakery' })}
+          {field('city', 'City', { required: true })}
+          {field('region', 'District')}
+          {field('latitude', 'Latitude', { type: 'number', required: true, placeholder: '38.35' })}
+          {field('longitude', 'Longitude', { type: 'number', required: true, placeholder: '38.31' })}
+          {field('contact_email', 'Contact email', { type: 'email', wide: true })}
+        </div>
+        {error && <p className="mt-3 text-sm text-signal">{error}</p>}
+        <div className="mt-4 flex gap-3">
           <button
             type="button"
-            onClick={() => setCreating(false)}
-            className="text-xs text-slate-500 hover:text-slate-700"
+            disabled={submitting || !form.name || !form.sector || !form.city || !form.latitude || !form.longitude}
+            onClick={handleCreate}
+            className="btn-primary"
           >
+            {submitting ? 'Saving business' : 'Save business'}
+          </button>
+          <button type="button" onClick={() => setCreating(false)} className="btn-quiet">
             Cancel
           </button>
         </div>
-        <form onSubmit={handleCreate} className="grid grid-cols-2 gap-3">
-          <input
-            required
-            placeholder="Business name"
-            className="input col-span-2"
-            value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
-          />
-          <input
-            required
-            placeholder="Sector (e.g. sawmill, foundry)"
-            className="input col-span-2"
-            value={form.sector}
-            onChange={(e) => setForm({ ...form, sector: e.target.value })}
-          />
-          <input
-            required
-            placeholder="City"
-            className="input"
-            value={form.city}
-            onChange={(e) => setForm({ ...form, city: e.target.value })}
-          />
-          <input
-            placeholder="Region (optional)"
-            className="input"
-            value={form.region}
-            onChange={(e) => setForm({ ...form, region: e.target.value })}
-          />
-          <input
-            required
-            type="number"
-            step="any"
-            placeholder="Latitude"
-            className="input"
-            value={form.latitude}
-            onChange={(e) => setForm({ ...form, latitude: e.target.value })}
-          />
-          <input
-            required
-            type="number"
-            step="any"
-            placeholder="Longitude"
-            className="input"
-            value={form.longitude}
-            onChange={(e) => setForm({ ...form, longitude: e.target.value })}
-          />
-          <input
-            type="email"
-            placeholder="Contact email (optional)"
-            className="input col-span-2"
-            value={form.contact_email}
-            onChange={(e) => setForm({ ...form, contact_email: e.target.value })}
-          />
-          {error && <p className="col-span-2 text-xs text-red-600">{error}</p>}
-          <button
-            type="submit"
-            disabled={submitting}
-            className="col-span-2 rounded-md bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
-          >
-            {submitting ? 'Saving...' : 'Save business'}
-          </button>
-        </form>
-      </div>
+      </fieldset>
     )
   }
 
@@ -137,20 +108,16 @@ export default function BusinessPicker({ businesses, value, onChange, onCreated 
         onChange={(e) => onChange(Number(e.target.value))}
       >
         <option value="" disabled>
-          Select a business...
+          Choose your business
         </option>
         {businesses.map((b) => (
           <option key={b.id} value={b.id}>
-            {b.name} — {b.city}
+            {b.name}, {b.region ?? b.city}
           </option>
         ))}
       </select>
-      <button
-        type="button"
-        onClick={() => setCreating(true)}
-        className="whitespace-nowrap rounded-md border border-emerald-300 px-3 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-50"
-      >
-        + New
+      <button type="button" onClick={() => setCreating(true)} className="btn-quiet whitespace-nowrap">
+        Add a business
       </button>
     </div>
   )
