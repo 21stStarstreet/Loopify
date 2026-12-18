@@ -1,5 +1,7 @@
 """Loopify API entrypoint."""
 
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -9,7 +11,17 @@ from app.routers import businesses, materials, needs, matches
 
 Base.metadata.create_all(bind=engine)
 
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Load (and on first run, download) the embedding model in the
+    # background; requests are served with the TF-IDF backend until then.
+    start_embedder_warmup()
+    yield
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title="Loopify API",
     description=(
         "Matches a business's waste or surplus material with other "
@@ -33,13 +45,6 @@ app.include_router(businesses.router)
 app.include_router(materials.router)
 app.include_router(needs.router)
 app.include_router(matches.router)
-
-
-@app.on_event("startup")
-def warm_up_semantic_model() -> None:
-    # Load (and on first run, download) the embedding model in the
-    # background; requests are served with the TF-IDF backend until then.
-    start_embedder_warmup()
 
 
 @app.get("/health")

@@ -13,7 +13,7 @@ recomputed every time a match is displayed.
 """
 
 import enum
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import (
     Column,
@@ -29,6 +29,12 @@ from sqlalchemy import (
 from sqlalchemy.orm import relationship
 
 from app.database import Base
+
+
+def _utcnow() -> datetime:
+    """Naive UTC timestamp (SQLite has no timezone type); replaces the
+    deprecated datetime.utcnow()."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 class MaterialCategory(str, enum.Enum):
@@ -81,7 +87,7 @@ class Business(Base):
     latitude = Column(Float, nullable=False)
     longitude = Column(Float, nullable=False)
     contact_email = Column(String(200), nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=_utcnow)
 
     materials = relationship("Material", back_populates="business", cascade="all, delete-orphan")
     needs = relationship("MaterialNeed", back_populates="business", cascade="all, delete-orphan")
@@ -108,7 +114,7 @@ class Material(Base):
     condition = Column(Enum(MaterialCondition), nullable=False)
     status = Column(Enum(ListingStatus), default=ListingStatus.LISTED, nullable=False)
 
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=_utcnow)
 
     business = relationship("Business", back_populates="materials")
     matches = relationship("Match", back_populates="material", cascade="all, delete-orphan")
@@ -135,7 +141,7 @@ class MaterialNeed(Base):
     max_distance_km = Column(Float, nullable=False, default=200.0)
     status = Column(Enum(ListingStatus), default=ListingStatus.LISTED, nullable=False)
 
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=_utcnow)
 
     business = relationship("Business", back_populates="needs")
     matches = relationship("Match", back_populates="need", cascade="all, delete-orphan")
@@ -177,7 +183,7 @@ class Match(Base):
 
     status = Column(Enum(MatchStatus), default=MatchStatus.PROPOSED, nullable=False)
 
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=_utcnow)
 
     material = relationship("Material", back_populates="matches")
     need = relationship("MaterialNeed", back_populates="matches")

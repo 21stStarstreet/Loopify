@@ -6,10 +6,12 @@ for a Postgres URL later is a one-line change — no model code depends on
 SQLite specifically.
 """
 
+import os
+
 from sqlalchemy import create_engine
 from sqlalchemy.orm import declarative_base, sessionmaker
 
-SQLALCHEMY_DATABASE_URL = "sqlite:///./loopify.db"
+SQLALCHEMY_DATABASE_URL = os.environ.get("LOOPIFY_DATABASE_URL", "sqlite:///./loopify.db")
 
 engine = create_engine(
     SQLALCHEMY_DATABASE_URL,
