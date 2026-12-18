@@ -28,6 +28,8 @@ than inline numbers, so they can be tuned or explained in one place.
 """
 
 import logging
+import os
+import threading
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -55,6 +57,21 @@ WEIGHT_QUANTITY_FIT = 0.15
 
 EMBEDDING_MODEL_NAME = "all-MiniLM-L6-v2"
 
+# huggingface_hub retries a flaky-looking connection several times with
+# growing backoff before giving up (by default this can take 30+ seconds).
+# That's fine when it eventually succeeds, but turns the *first* match of a
+# cold process into a long hang when there's no network route to the hub at
+# all (e.g. a sandboxed/offline environment) — worse than just not having the
+# embedder. Keep each individual request short; the hard overall timeout
+# below is what actually bounds the worst case.
+os.environ.setdefault("HF_HUB_DOWNLOAD_TIMEOUT", "3")
+
+# Overall wall-clock budget for loading the embedding model, regardless of
+# how many times the underlying HTTP client retries internally. Generous
+# enough for a normal first-run download on a decent connection to finish,
+# short enough that a genuinely unreachable host degrades to TF-IDF quickly
+# instead of blocking the first real request for half a minute.
+EMBEDDER_LOAD_TIMEOUT_SECONDS = 8
 
 # Lazily-loaded singleton for the embedding model. Deliberately *not* using
 # functools.lru_cache here: lru_cache does not cache a raised exception, so a
@@ -66,30 +83,62 @@ _embedder = None
 _embedder_load_attempted = False
 
 
+def _load_sentence_transformer():
+    from sentence_transformers import SentenceTransformer
+
+    return SentenceTransformer(EMBEDDING_MODEL_NAME)
+
+
 def _get_embedder():
     """Return the sentence embedding model, or None if it can't be loaded.
 
     all-MiniLM-L6-v2 is a small (~80MB), CPU-friendly model — it runs
     comfortably without a GPU, which matters since this is expected to run on
     ordinary developer hardware, not a provisioned ML server. If it can't be
-    loaded (most commonly: no network access on first run, before weights are
-    cached locally), callers fall back to `_tfidf_similarity` instead of
-    failing outright — see `semantic_similarity` below.
+    loaded in time (most commonly: no/slow network access on first run,
+    before weights are cached locally), callers fall back to
+    `_tfidf_similarity` instead of failing outright or hanging the request —
+    see `semantic_similarity` below.
     """
     global _embedder, _embedder_load_attempted
     if not _embedder_load_attempted:
         _embedder_load_attempted = True
-        try:
-            from sentence_transformers import SentenceTransformer
 
-            _embedder = SentenceTransformer(EMBEDDING_MODEL_NAME)
-        except Exception as exc:  # noqa: BLE001 - any load failure should degrade, not crash
+        # Run the load on a daemon thread so a hard timeout can be enforced
+        # regardless of the download library's own retry/backoff behavior,
+        # which is not itself interruptible. A plain daemon thread (rather
+        # than concurrent.futures.ThreadPoolExecutor, whose worker threads
+        # are joined at interpreter shutdown even after shutdown(wait=False))
+        # means an abandoned load — still retrying against an unreachable
+        # host — never delays process exit either.
+        result: dict[str, object] = {}
+
+        def _load() -> None:
+            try:
+                result["model"] = _load_sentence_transformer()
+            except Exception as exc:  # noqa: BLE001 - reported from the main thread below
+                result["error"] = exc
+
+        thread = threading.Thread(target=_load, name="embedder-load", daemon=True)
+        thread.start()
+        thread.join(timeout=EMBEDDER_LOAD_TIMEOUT_SECONDS)
+
+        if thread.is_alive():
+            logger.warning(
+                "Falling back to TF-IDF similarity: loading '%s' did not finish within %ss",
+                EMBEDDING_MODEL_NAME,
+                EMBEDDER_LOAD_TIMEOUT_SECONDS,
+            )
+            _embedder = None
+        elif "error" in result:
             logger.warning(
                 "Falling back to TF-IDF similarity: could not load '%s' (%s)",
                 EMBEDDING_MODEL_NAME,
-                exc,
+                result["error"],
             )
             _embedder = None
+        else:
+            _embedder = result["model"]
     return _embedder
 
 
