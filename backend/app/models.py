@@ -24,6 +24,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import relationship
 
@@ -147,6 +148,10 @@ class Match(Base):
     """A scored pairing between one Material and one MaterialNeed."""
 
     __tablename__ = "matches"
+    # One row per (material, need) pair: re-running the matcher refreshes the
+    # scores of an existing pairing instead of inserting a duplicate, which
+    # would otherwise inflate every aggregate impact figure.
+    __table_args__ = (UniqueConstraint("material_id", "need_id", name="uq_match_pair"),)
 
     id = Column(Integer, primary_key=True, index=True)
     material_id = Column(Integer, ForeignKey("materials.id"), nullable=False)
@@ -161,6 +166,7 @@ class Match(Base):
     final_score = Column(Float, nullable=False)
 
     distance_km = Column(Float, nullable=False)
+    tons_diverted = Column(Float, nullable=False, default=0.0)
     estimated_transport_cost_usd = Column(Float, nullable=False)
     estimated_disposal_cost_avoided_usd = Column(Float, nullable=False)
     estimated_co2e_saved_kg = Column(Float, nullable=False)

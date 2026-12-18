@@ -304,9 +304,10 @@ def _compatibility_map():
 
 
 def persist_match(db: Session, candidate: ScoredCandidate) -> Match:
-    match = Match(
-        material_id=candidate.material.id,
-        need_id=candidate.need.id,
+    """Insert a match, or refresh the scores of an existing one for the same
+    (material, need) pair. The match's lifecycle status is left untouched on
+    refresh, so re-running the matcher never resets an accepted exchange."""
+    fields = dict(
         rule_score=candidate.rule_score,
         semantic_score=candidate.semantic_score,
         proximity_score=candidate.proximity_score,
@@ -315,7 +316,17 @@ def persist_match(db: Session, candidate: ScoredCandidate) -> Match:
         distance_km=candidate.distance_km,
         **candidate.impact,
     )
-    db.add(match)
+    match = (
+        db.query(Match)
+        .filter(Match.material_id == candidate.material.id, Match.need_id == candidate.need.id)
+        .one_or_none()
+    )
+    if match is None:
+        match = Match(material_id=candidate.material.id, need_id=candidate.need.id, **fields)
+        db.add(match)
+    else:
+        for key, value in fields.items():
+            setattr(match, key, value)
     db.commit()
     db.refresh(match)
     return match

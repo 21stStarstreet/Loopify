@@ -83,6 +83,7 @@ class MatchOut(BaseModel):
     quantity_fit_score: float
     final_score: float
     distance_km: float
+    tons_diverted: float
     estimated_transport_cost_usd: float
     estimated_disposal_cost_avoided_usd: float
     estimated_co2e_saved_kg: float

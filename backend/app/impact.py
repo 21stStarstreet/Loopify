@@ -119,6 +119,7 @@ def estimate_impact(
     net_co2e_saved = disposal_emissions_avoided - transport_emissions
 
     return {
+        "tons_diverted": round(tons, 4),
         "estimated_transport_cost_usd": round(transport_cost, 2),
         "estimated_disposal_cost_avoided_usd": round(disposal_cost_avoided, 2),
         "estimated_co2e_saved_kg": round(net_co2e_saved, 2),
