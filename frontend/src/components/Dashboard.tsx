@@ -6,7 +6,7 @@ import { fmt, money } from '../format'
 
 
 function Figure({ children }: { children: React.ReactNode }) {
-  return <span className="font-display text-[1.35em] font-bold text-ink">{children}</span>
+  return <span className="font-display text-[1.35em] font-bold text-copper-light">{children}</span>
 }
 
 const LEDGER_ROWS: { key: 'potential' | 'committed' | 'realized'; label: string; note: string }[] = [
@@ -17,13 +17,13 @@ const LEDGER_ROWS: { key: 'potential' | 'committed' | 'realized'; label: string;
 
 function Ledger({ summary }: { summary: ImpactSummary }) {
   const cell = 'whitespace-nowrap px-4 py-3 text-right font-display text-xl font-semibold'
-  const head = 'whitespace-nowrap px-4 pb-2 pt-3 text-right text-[13px] font-medium text-ink-soft'
+  const head = 'whitespace-nowrap px-4 pb-2 pt-3 text-right text-[13px] font-medium text-copper-light/80'
   return (
-    <div className="panel overflow-x-auto">
+    <div className="overflow-x-auto border border-copper-wash/15">
       <table className="w-full min-w-[640px] border-collapse">
         <thead>
-          <tr className="border-b border-rule">
-            <th className="px-4 pb-2 pt-3 text-left text-[13px] font-medium text-ink-soft">Stage</th>
+          <tr className="border-b border-copper-wash/20">
+            <th className="px-4 pb-2 pt-3 text-left text-[13px] font-medium text-copper-light/80">Stage</th>
             <th className={head}>Exchanges</th>
             <th className={head}>Tonnes diverted</th>
             <th className={head}>Net CO2e saved</th>
@@ -35,16 +35,16 @@ function Ledger({ summary }: { summary: ImpactSummary }) {
           {LEDGER_ROWS.map(({ key, label, note }) => {
             const t: ImpactTotals = summary[key]
             return (
-              <tr key={key} className="border-b border-rule-soft last:border-b-0">
+              <tr key={key} className="border-b border-copper-wash/10 last:border-b-0">
                 <th scope="row" className="px-4 py-3 text-left align-top">
-                  <span className="block font-semibold text-ink">{label}</span>
-                  <span className="block text-[13px] font-normal text-ink-faint">{note}</span>
+                  <span className="block font-semibold text-copper-wash">{label}</span>
+                  <span className="block text-[13px] font-normal text-copper-wash/55">{note}</span>
                 </th>
-                <td className={`${cell} text-ink`}>{t.matches}</td>
-                <td className={`${cell} text-ink`}>{fmt(t.tons_diverted, 1)}</td>
-                <td className={`${cell} text-oxide`}>{fmt(t.co2e_saved_kg)} kg</td>
-                <td className={`${cell} text-ink`}>{money(t.disposal_cost_avoided_usd)}</td>
-                <td className={`${cell} text-ink-soft`}>{money(t.transport_cost_usd)}</td>
+                <td className={`${cell} text-copper-wash`}>{t.matches}</td>
+                <td className={`${cell} text-copper-wash`}>{fmt(t.tons_diverted, 1)}</td>
+                <td className={`${cell} text-oxide-light`}>{fmt(t.co2e_saved_kg)} kg</td>
+                <td className={`${cell} text-copper-wash`}>{money(t.disposal_cost_avoided_usd)}</td>
+                <td className={`${cell} text-copper-wash/60`}>{money(t.transport_cost_usd)}</td>
               </tr>
             )
           })}
@@ -106,13 +106,15 @@ export default function Dashboard() {
   return (
     <div className="space-y-14">
       <section className="space-y-6">
-        <h2 className="max-w-3xl text-[22px] leading-snug text-ink-soft sm:text-[26px]">
-          Across {summary.needs_posted} posted needs, <Figure>{p.matches}</Figure> exchanges could keep{' '}
-          <Figure>{fmt(p.tons_diverted, 1)} tonnes</Figure> of surplus out of landfill and save{' '}
-          <Figure>{fmt(p.co2e_saved_kg / 1000, 1)} t</Figure> of CO2e after transport.
-        </h2>
+        <div className="space-y-6 bg-ink px-5 py-7 sm:px-8 sm:py-9">
+          <h2 className="max-w-3xl text-[22px] leading-snug text-copper-wash/80 sm:text-[26px]">
+            Across {summary.needs_posted} posted needs, <Figure>{p.matches}</Figure> exchanges could keep{' '}
+            <Figure>{fmt(p.tons_diverted, 1)} tonnes</Figure> of surplus out of landfill and save{' '}
+            <Figure>{fmt(p.co2e_saved_kg / 1000, 1)} t</Figure> of CO2e after transport.
+          </h2>
 
-        <Ledger summary={summary} />
+          <Ledger summary={summary} />
+        </div>
 
         <p className="max-w-3xl text-[15px] leading-relaxed text-ink-soft">
           {summary.needs_filled} of {summary.needs_posted} needs already have an agreed exchange
