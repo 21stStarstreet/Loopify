@@ -28,10 +28,13 @@ CONTAMINATION_SIGNALS = (
     "oily", "oil residue", "contaminat", "mixed", "dirty", "painted",
 )
 
-# Signals in the listing that explicitly rule contamination out.
+# Phrases in the listing that rule contamination out, or use a signal word
+# for something that isn't contamination (mixed colours are not mixed
+# material).
 CONTAMINATION_NEGATIONS = (
     "karışık alaşım yok", "karışık olmayan", "katkısız", "temiz",
-    "no mixed", "unmixed", "uncontaminated", "clean",
+    "renk karışık", "renkler karışık", "karışık renk", "renkli karışık",
+    "no mixed", "unmixed", "uncontaminated", "clean", "mixed colour", "mixed color",
 )
 
 PURITY_PENALTY = 0.75
@@ -50,7 +53,15 @@ def purity_check(need_text: str, material_text: str) -> tuple[float, Optional[st
     for negation in CONTAMINATION_NEGATIONS:
         material = material.replace(negation, " ")
 
-    hits = [k for k in CONTAMINATION_SIGNALS if k in material]
+    # A signal the buyer mentions themselves ("renk karışık olabilir", mixed
+    # colours are fine) is something they accept, not a reason to rank down.
+    # Purity phrases are removed first so "karışık olmayan" (not mixed) in
+    # the need doesn't read as accepting "karışık".
+    tolerated = need
+    for phrase in PURITY_REQUIRED:
+        tolerated = tolerated.replace(phrase, " ")
+
+    hits = [k for k in CONTAMINATION_SIGNALS if k in material and k not in tolerated]
     if not hits:
         return 1.0, None
     return PURITY_PENALTY, (
