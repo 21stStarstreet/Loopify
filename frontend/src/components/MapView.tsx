@@ -10,18 +10,18 @@ interface Props {
 
 const LINE_COLOR: Record<MatchStatus, string> = {
   proposed: '#d2693c',
-  accepted: '#1e3442',
+  accepted: '#3b1f0e',
   completed: '#2e7d5b',
-  declined: '#c4c8c1',
+  declined: '#e2c3a8',
 }
 
 type Role = 'supplier' | 'consumer' | 'both' | 'idle'
 
 const ROLE_STYLE: Record<Role, { fill: string; stroke: string }> = {
-  supplier: { fill: '#d2693c', stroke: '#1e3442' },
-  consumer: { fill: '#fafaf7', stroke: '#1e3442' },
-  both: { fill: '#1e3442', stroke: '#1e3442' },
-  idle: { fill: '#c4c8c1', stroke: '#7d8a91' },
+  supplier: { fill: '#d2693c', stroke: '#3b1f0e' },
+  consumer: { fill: '#fff8f2', stroke: '#3b1f0e' },
+  both: { fill: '#3b1f0e', stroke: '#3b1f0e' },
+  idle: { fill: '#e2c3a8', stroke: '#9a7b68' },
 }
 
 const ROLE_LABEL: Record<Role, string> = {
@@ -122,7 +122,7 @@ export default function MapView({ businesses }: Props) {
         <label className="ml-auto inline-flex items-center gap-2 font-medium">
           <input
             type="checkbox"
-            className="h-4 w-4 accent-[#1e3442]"
+            className="h-4 w-4 accent-[#a14e22]"
             checked={showAllCandidates}
             onChange={(e) => setShowAllCandidates(e.target.checked)}
           />
