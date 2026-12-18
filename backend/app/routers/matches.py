@@ -103,6 +103,15 @@ def update_match_status(match_id: int, payload: schemas.MatchStatusUpdate, db: S
             detail=f"Cannot move a match from '{current.value}' to '{target.value}'",
         )
 
+    if target == models.MatchStatus.ACCEPTED:
+        # A material can only be given away once and a need filled once:
+        # refuse to accept a proposal whose material or need is already
+        # promised to (or delivered in) another exchange.
+        if match.material.status != models.ListingStatus.LISTED:
+            raise HTTPException(status_code=409, detail="This material is already promised to another exchange")
+        if match.need.status != models.ListingStatus.LISTED:
+            raise HTTPException(status_code=409, detail="This need is already filled by another exchange")
+
     match.status = target
 
     if target == models.MatchStatus.ACCEPTED:
