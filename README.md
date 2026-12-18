@@ -171,7 +171,7 @@ backend. `GET /health` reports which backend is active.
 ```bash
 cd backend
 pip install -r requirements-dev.txt
-pytest                           # 33 tests: impact math, matching verdicts, allocation, API lifecycle
+pytest                           # 34 tests: impact math, matching verdicts, allocation, API lifecycle
 python -m app.evaluate           # labeled benchmark of the semantic layer on the active backend
 ```
 
