@@ -19,7 +19,33 @@ function Ledger({ summary }: { summary: ImpactSummary }) {
   const cell = 'whitespace-nowrap px-4 py-3 text-right font-display text-xl font-semibold'
   const head = 'whitespace-nowrap px-4 pb-2 pt-3 text-right text-[13px] font-medium text-copper-light/80'
   return (
-    <div className="overflow-x-auto border border-copper-wash/15">
+    <>
+    {/* Phones: one block per stage */}
+    <div className="space-y-3 sm:hidden">
+      {LEDGER_ROWS.map(({ key, label, note }) => {
+        const t: ImpactTotals = summary[key]
+        return (
+          <div key={key} className="border border-copper-wash/15 px-4 py-3">
+            <p className="font-semibold text-copper-wash">{label}</p>
+            <p className="text-[13px] text-copper-wash/55">{note}</p>
+            <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2">
+              {[
+                ['Exchanges', String(t.matches), 'text-copper-wash'],
+                ['Tonnes diverted', fmt(t.tons_diverted, 1), 'text-copper-wash'],
+                ['Net CO2e saved', `${fmt(t.co2e_saved_kg)} kg`, 'text-oxide-light'],
+                ['Disposal avoided', money(t.disposal_cost_avoided_usd), 'text-copper-wash'],
+              ].map(([k, v, c]) => (
+                <div key={k}>
+                  <dt className="text-[12px] text-copper-light/80">{k}</dt>
+                  <dd className={`font-display text-lg font-semibold ${c}`}>{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        )
+      })}
+    </div>
+    <div className="hidden overflow-x-auto border border-copper-wash/15 sm:block">
       <table className="w-full min-w-[760px] border-collapse">
         <thead>
           <tr className="border-b border-copper-wash/20">
@@ -51,6 +77,7 @@ function Ledger({ summary }: { summary: ImpactSummary }) {
         </tbody>
       </table>
     </div>
+    </>
   )
 }
 
