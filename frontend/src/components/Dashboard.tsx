@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { api, type ImpactSummary, type MatchDetail } from '../api'
 import MatchCard from './MatchCard'
 
@@ -15,15 +15,40 @@ export default function Dashboard() {
   const [summary, setSummary] = useState<ImpactSummary | null>(null)
   const [matches, setMatches] = useState<MatchDetail[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
 
-  useEffect(() => {
-    Promise.all([api.impactSummary(), api.listMatches()])
+  const refresh = useCallback(() => {
+    setLoading(true)
+    setLoadError(null)
+    return Promise.all([api.impactSummary(), api.listMatches()])
       .then(([s, m]) => {
         setSummary(s)
         setMatches(m)
       })
+      .catch((err) => setLoadError(err instanceof Error ? err.message : 'Failed to load dashboard'))
       .finally(() => setLoading(false))
   }, [])
+
+  useEffect(() => {
+    refresh()
+  }, [refresh])
+
+  function handleStatusChange(updated: MatchDetail) {
+    setMatches((prev) => prev.map((m) => (m.id === updated.id ? updated : m)))
+    // Impact totals (completed vs. total) depend on status, so refresh them too.
+    api.impactSummary().then(setSummary).catch(() => {})
+  }
+
+  if (loadError) {
+    return (
+      <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        Couldn't load the dashboard: {loadError}.{' '}
+        <button type="button" onClick={refresh} className="font-medium underline">
+          Retry
+        </button>
+      </div>
+    )
+  }
 
   if (loading) {
     return <p className="text-sm text-slate-500">Loading...</p>
@@ -54,7 +79,7 @@ export default function Dashboard() {
         ) : (
           <div className="space-y-3">
             {matches.map((m) => (
-              <MatchCard key={m.id} match={m} />
+              <MatchCard key={m.id} match={m} onStatusChange={handleStatusChange} />
             ))}
           </div>
         )}

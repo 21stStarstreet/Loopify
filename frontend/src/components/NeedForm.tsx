@@ -153,7 +153,13 @@ export default function NeedForm({ businesses, onBusinessCreated }: Props) {
           {results
             .sort((a, b) => b.final_score - a.final_score)
             .map((m) => (
-              <MatchCard key={m.id} match={m} />
+              <MatchCard
+                key={m.id}
+                match={m}
+                onStatusChange={(updated) =>
+                  setResults((prev) => prev?.map((r) => (r.id === updated.id ? updated : r)) ?? prev)
+                }
+              />
             ))}
         </div>
       )}
