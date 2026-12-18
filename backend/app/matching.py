@@ -27,16 +27,18 @@ The weights below are intentionally documented and named constants rather
 than inline numbers, so they can be tuned or explained in one place.
 """
 
+import logging
 from dataclasses import dataclass
 from functools import lru_cache
 
 import numpy as np
-from sentence_transformers import SentenceTransformer
 from sqlalchemy.orm import Session
 
 from app.impact import estimate_impact, haversine_distance_km, to_tons
 from app.models import Business, Match, Material, MaterialNeed, ListingStatus
 from app.taxonomy import rule_compatibility_score
+
+logger = logging.getLogger(__name__)
 
 # How much each signal contributes to the final ranking score. Semantic
 # similarity carries the most weight because it is the signal that captures
@@ -54,15 +56,41 @@ WEIGHT_QUANTITY_FIT = 0.15
 EMBEDDING_MODEL_NAME = "all-MiniLM-L6-v2"
 
 
-@lru_cache(maxsize=1)
-def _get_embedder() -> SentenceTransformer:
-    """Load the sentence embedding model once per process.
+# Lazily-loaded singleton for the embedding model. Deliberately *not* using
+# functools.lru_cache here: lru_cache does not cache a raised exception, so a
+# failed load (e.g. no network access to download model weights) would retry
+# — and fail slowly — on every single call. These two module-level flags
+# memoize success *and* failure, so a missing model degrades once, not once
+# per match.
+_embedder = None
+_embedder_load_attempted = False
+
+
+def _get_embedder():
+    """Return the sentence embedding model, or None if it can't be loaded.
 
     all-MiniLM-L6-v2 is a small (~80MB), CPU-friendly model — it runs
     comfortably without a GPU, which matters since this is expected to run on
-    ordinary developer hardware, not a provisioned ML server.
+    ordinary developer hardware, not a provisioned ML server. If it can't be
+    loaded (most commonly: no network access on first run, before weights are
+    cached locally), callers fall back to `_tfidf_similarity` instead of
+    failing outright — see `semantic_similarity` below.
     """
-    return SentenceTransformer(EMBEDDING_MODEL_NAME)
+    global _embedder, _embedder_load_attempted
+    if not _embedder_load_attempted:
+        _embedder_load_attempted = True
+        try:
+            from sentence_transformers import SentenceTransformer
+
+            _embedder = SentenceTransformer(EMBEDDING_MODEL_NAME)
+        except Exception as exc:  # noqa: BLE001 - any load failure should degrade, not crash
+            logger.warning(
+                "Falling back to TF-IDF similarity: could not load '%s' (%s)",
+                EMBEDDING_MODEL_NAME,
+                exc,
+            )
+            _embedder = None
+    return _embedder
 
 
 def _text_for_embedding(category: str, subcategory: str | None, description: str) -> str:
@@ -73,6 +101,27 @@ def _text_for_embedding(category: str, subcategory: str | None, description: str
     return ". ".join(parts)
 
 
+def _tfidf_similarity(text_a: str, text_b: str) -> float:
+    """Fallback semantic similarity using TF-IDF + cosine similarity.
+
+    Used only when the sentence embedding model can't be loaded. It is a
+    weaker signal than a real embedding (it matches shared vocabulary rather
+    than meaning, so "oak offcuts" vs "hardwood offcuts" scores lower than a
+    true embedding would give it), but it has zero external dependencies at
+    call time and keeps the rest of the matching pipeline fully functional —
+    a scoring step failing here must never take down every match calculation
+    with it.
+    """
+    from sklearn.feature_extraction.text import TfidfVectorizer
+    from sklearn.metrics.pairwise import cosine_similarity
+
+    try:
+        matrix = TfidfVectorizer().fit_transform([text_a, text_b])
+    except ValueError:
+        return 0.0  # e.g. both texts were empty or stopword-only
+    return max(0.0, float(cosine_similarity(matrix[0], matrix[1])[0][0]))
+
+
 def semantic_similarity(text_a: str, text_b: str) -> float:
     """Cosine similarity between two texts' embeddings, clipped to [0, 1].
 
@@ -80,8 +129,13 @@ def semantic_similarity(text_a: str, text_b: str) -> float:
     about physical materials, negative similarity essentially never reflects
     a meaningful signal, so it's clipped at 0 rather than rescaled, to avoid
     inflating unrelated pairs.
+
+    Falls back to `_tfidf_similarity` if the embedding model isn't available.
     """
     model = _get_embedder()
+    if model is None:
+        return _tfidf_similarity(text_a, text_b)
+
     embeddings = model.encode([text_a, text_b], normalize_embeddings=True)
     cosine = float(np.dot(embeddings[0], embeddings[1]))
     return max(0.0, cosine)
