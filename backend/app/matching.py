@@ -1,145 +1,177 @@
 """The hybrid matching engine.
 
-Matching happens in two stages, deliberately kept separate so each can be
-reasoned about (and debugged) on its own:
+Matching a (material, need) pair happens in stages, kept separate so each can
+be reasoned about, explained to a user, and debugged on its own:
 
-1. Rule-based filtering (taxonomy.py) decides which (material, need) pairs
-   are even candidates, and contributes a compatibility score. A material
-   outside a need's compatible category set, or further away than the need's
-   stated max distance, is never considered — no embedding similarity score
-   can override that. This is what keeps the system from producing a
-   confident-sounding but practically meaningless match.
+1. Hard filters. A pair is only a candidate if
+   - the categories are compatible at all (taxonomy.py), and
+   - the supplier is within the need's own stated max distance.
+   No similarity score can override these.
 
-2. Within the surviving candidates, three continuous signals are blended
-   into a final ranking score:
-     - semantic similarity between the material's and need's free-text
-       descriptions (captures nuance the category taxonomy can't, e.g. a
-       need for "kiln-dried hardwood offcuts" fitting a listing for
-       "seasoned oak offcuts, approx 30cm lengths" far better than one for
-       "wet pine sawdust", even though both are MaterialCategory.WOOD)
-     - proximity (closer is better, and only within the need's own stated
-       radius)
-     - quantity fit (offered and needed quantities should be of a similar
-       order of magnitude; a 50kg offer against a 20-ton need is a poor fit
-       even if everything else lines up)
+2. Description fit. Category alone is too coarse: an activated-carbon maker
+   and a biogas plant both post ORGANIC needs, but one wants hard apricot
+   shells and the other wants wet fruit pulp. The free-text descriptions are
+   compared semantically and the raw similarity is calibrated to a 0-1
+   "description fit". A pair whose description fit falls below a floor is
+   rejected as a mismatch, even when the category matches.
 
-The weights below are intentionally documented and named constants rather
-than inline numbers, so they can be tuned or explained in one place.
+3. Ranking. Survivors are ranked by
+
+       final = rule_compatibility * (0.50 * description_fit
+                                     + 0.25 * proximity
+                                     + 0.25 * quantity_fit)
+
+   The category compatibility weight multiplies the whole score, so a
+   cross-category reuse path (e.g. textile scraps as an insulation input,
+   weight 0.5) has to be a much better fit on everything else to outrank a
+   direct same-category match. Pairs that still end up below a minimum final
+   score are rejected as too weak to be worth proposing.
+
+Every rejection carries a machine-readable code and a human-readable reason,
+so the UI can show not only what matched but what was ruled out and why.
+
+Listings on Loopify are written by local businesses in their own language
+(Turkish, in the demo region), so the semantic layer is multilingual:
+- primary: a multilingual sentence-embedding model;
+- fallback: character n-gram TF-IDF, which needs no download and copes far
+  better with Turkish suffixes than word-level TF-IDF ("talaşı", "talaş").
+Each backend's raw similarity has a different scale, so each has its own
+calibration range, documented below and checked by app/evaluate.py.
 """
+
+from __future__ import annotations
 
 import logging
 import os
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 
 import numpy as np
 from sqlalchemy.orm import Session
 
 from app.impact import estimate_impact, haversine_distance_km, to_tons
-from app.models import Business, Match, Material, MaterialNeed, ListingStatus
+from app.matching_text import normalize_text
+from app.models import Business, ListingStatus, Match, Material, MaterialNeed
+from app.quality import purity_check
 from app.taxonomy import rule_compatibility_score
 
 logger = logging.getLogger(__name__)
 
-# How much each signal contributes to the final ranking score. Semantic
-# similarity carries the most weight because it is the signal that captures
-# information the category taxonomy structurally cannot (condition,
-# specificity, suitability nuances expressed only in free text). Rule
-# compatibility and proximity are the two hard-ish constraints that already
-# did most of the filtering work by this point, so they're weighted lower
-# here — they decide *whether* a pair is a candidate at all more than they
-# decide ranking among candidates. Weights sum to 1.0.
-WEIGHT_SEMANTIC = 0.35
-WEIGHT_RULE = 0.25
+# ---------------------------------------------------------------------------
+# Scoring constants
+# ---------------------------------------------------------------------------
+
+# Weights of the continuous signals inside the ranking score (sum to 1.0).
+# Description fit carries half the weight: it is the only signal that knows
+# what the material actually *is* beyond its category. Proximity and
+# quantity fit split the rest; both matter for whether an exchange is worth
+# the trip, neither says anything about whether the material is usable.
+WEIGHT_SEMANTIC = 0.50
 WEIGHT_PROXIMITY = 0.25
-WEIGHT_QUANTITY_FIT = 0.15
+WEIGHT_QUANTITY_FIT = 0.25
 
-EMBEDDING_MODEL_NAME = "all-MiniLM-L6-v2"
+# Minimum calibrated description fit for a pair to be proposed at all.
+MIN_DESCRIPTION_FIT = 0.18
 
-# huggingface_hub retries a flaky-looking connection several times with
-# growing backoff before giving up (by default this can take 30+ seconds).
-# That's fine when it eventually succeeds, but turns the *first* match of a
-# cold process into a long hang when there's no network route to the hub at
-# all (e.g. a sandboxed/offline environment) — worse than just not having the
-# embedder. Keep each individual request short; the hard overall timeout
-# below is what actually bounds the worst case.
-os.environ.setdefault("HF_HUB_DOWNLOAD_TIMEOUT", "3")
+# Minimum final score for a pair to be proposed.
+MIN_FINAL_SCORE = 0.30
 
-# Overall wall-clock budget for loading the embedding model, regardless of
-# how many times the underlying HTTP client retries internally. Generous
-# enough for a normal first-run download on a decent connection to finish,
-# short enough that a genuinely unreachable host degrades to TF-IDF quickly
-# instead of blocking the first real request for half a minute.
-EMBEDDER_LOAD_TIMEOUT_SECONDS = 8
+# Raw-similarity calibration per backend: (raw value treated as "no
+# relationship", raw value treated as "clearly the same thing"). Raw scores
+# are mapped linearly onto 0-1 between these and clipped. The TF-IDF range
+# was measured on the labeled pairs in app/evaluate.py; the embedding range
+# follows the typical cosine spread of the multilingual MiniLM model (unrelated
+# sentences ~0.1-0.25, paraphrases ~0.7+) and is verified by the same script.
+SEMANTIC_CALIBRATION: dict[str, tuple[float, float]] = {
+    "embeddings": (0.20, 0.65),
+    "tfidf": (0.03, 0.30),
+}
 
-# Lazily-loaded singleton for the embedding model. Deliberately *not* using
-# functools.lru_cache here: lru_cache does not cache a raised exception, so a
-# failed load (e.g. no network access to download model weights) would retry
-# — and fail slowly — on every single call. These two module-level flags
-# memoize success *and* failure, so a missing model degrades once, not once
-# per match.
+# ---------------------------------------------------------------------------
+# Embedding model: loaded in the background, never blocks a request
+# ---------------------------------------------------------------------------
+
+# Multilingual model: listings are written in Turkish (and potentially any
+# language), and an English-only model gives near-random similarities there.
+EMBEDDING_MODEL_NAME = "paraphrase-multilingual-MiniLM-L12-v2"
+
+# Keep individual hub requests short so an unreachable hub fails fast.
+os.environ.setdefault("HF_HUB_DOWNLOAD_TIMEOUT", "10")
+
 _embedder = None
-_embedder_load_attempted = False
+_embedder_state = "idle"  # idle -> loading -> ready | failed
+_embedder_lock = threading.Lock()
+_embedder_done = threading.Event()
 
 
-def _load_sentence_transformer():
-    from sentence_transformers import SentenceTransformer
+def _load_embedder() -> None:
+    global _embedder, _embedder_state
+    try:
+        from sentence_transformers import SentenceTransformer
 
-    return SentenceTransformer(EMBEDDING_MODEL_NAME)
+        model = SentenceTransformer(EMBEDDING_MODEL_NAME)
+        _embedder = model
+        _embedder_state = "ready"
+        logger.info("Semantic matching: using embedding model '%s'", EMBEDDING_MODEL_NAME)
+    except Exception as exc:  # noqa: BLE001 - any failure degrades to TF-IDF
+        _embedder_state = "failed"
+        logger.warning(
+            "Semantic matching: embedding model '%s' unavailable (%s); using TF-IDF fallback",
+            EMBEDDING_MODEL_NAME,
+            exc,
+        )
+    finally:
+        _embedder_done.set()
 
 
-def _get_embedder():
-    """Return the sentence embedding model, or None if it can't be loaded.
+def _embeddings_disabled() -> bool:
+    """Set LOOPIFY_DISABLE_EMBEDDINGS=1 to skip the model entirely (offline
+    machines, CI, tests): matching then runs on the TF-IDF backend only."""
+    return os.environ.get("LOOPIFY_DISABLE_EMBEDDINGS", "").lower() in ("1", "true", "yes")
 
-    all-MiniLM-L6-v2 is a small (~80MB), CPU-friendly model — it runs
-    comfortably without a GPU, which matters since this is expected to run on
-    ordinary developer hardware, not a provisioned ML server. If it can't be
-    loaded in time (most commonly: no/slow network access on first run,
-    before weights are cached locally), callers fall back to
-    `_tfidf_similarity` instead of failing outright or hanging the request —
-    see `semantic_similarity` below.
+
+def start_embedder_warmup() -> None:
+    """Start loading the embedding model on a daemon thread, once.
+
+    The first run downloads several hundred MB of weights; doing that inside
+    a request would hang it, and giving up after a short timeout would leave
+    the process on the fallback forever. Instead the API serves TF-IDF scores
+    until the model is ready, then switches over. A daemon thread never
+    delays process exit if the download is still running.
     """
-    global _embedder, _embedder_load_attempted
-    if not _embedder_load_attempted:
-        _embedder_load_attempted = True
+    global _embedder_state
+    with _embedder_lock:
+        if _embedder_state != "idle":
+            return
+        if _embeddings_disabled():
+            _embedder_state = "failed"
+            _embedder_done.set()
+            return
+        _embedder_state = "loading"
+    threading.Thread(target=_load_embedder, name="embedder-load", daemon=True).start()
 
-        # Run the load on a daemon thread so a hard timeout can be enforced
-        # regardless of the download library's own retry/backoff behavior,
-        # which is not itself interruptible. A plain daemon thread (rather
-        # than concurrent.futures.ThreadPoolExecutor, whose worker threads
-        # are joined at interpreter shutdown even after shutdown(wait=False))
-        # means an abandoned load — still retrying against an unreachable
-        # host — never delays process exit either.
-        result: dict[str, object] = {}
 
-        def _load() -> None:
-            try:
-                result["model"] = _load_sentence_transformer()
-            except Exception as exc:  # noqa: BLE001 - reported from the main thread below
-                result["error"] = exc
+def get_embedder(wait_seconds: float = 0.0):
+    """The embedding model if it is ready (optionally waiting for it), else None."""
+    start_embedder_warmup()
+    if wait_seconds > 0:
+        _embedder_done.wait(timeout=wait_seconds)
+    return _embedder if _embedder_state == "ready" else None
 
-        thread = threading.Thread(target=_load, name="embedder-load", daemon=True)
-        thread.start()
-        thread.join(timeout=EMBEDDER_LOAD_TIMEOUT_SECONDS)
 
-        if thread.is_alive():
-            logger.warning(
-                "Falling back to TF-IDF similarity: loading '%s' did not finish within %ss",
-                EMBEDDING_MODEL_NAME,
-                EMBEDDER_LOAD_TIMEOUT_SECONDS,
-            )
-            _embedder = None
-        elif "error" in result:
-            logger.warning(
-                "Falling back to TF-IDF similarity: could not load '%s' (%s)",
-                EMBEDDING_MODEL_NAME,
-                result["error"],
-            )
-            _embedder = None
-        else:
-            _embedder = result["model"]
-    return _embedder
+def similarity_backend() -> str:
+    """Which semantic backend scores are currently computed with."""
+    if _embedder_state == "ready":
+        return "embeddings"
+    if _embedder_state == "loading":
+        return "tfidf (embedding model loading)"
+    return "tfidf"
+
+
+# ---------------------------------------------------------------------------
+# Semantic similarity
+# ---------------------------------------------------------------------------
 
 
 def _text_for_embedding(category: str, subcategory: str | None, description: str) -> str:
@@ -147,61 +179,60 @@ def _text_for_embedding(category: str, subcategory: str | None, description: str
     if subcategory:
         parts.append(subcategory)
     parts.append(description)
-    return ". ".join(parts)
+    return normalize_text(". ".join(parts))
 
 
 def _tfidf_similarity(text_a: str, text_b: str) -> float:
-    """Fallback semantic similarity using TF-IDF + cosine similarity.
+    """Fallback similarity: character n-gram TF-IDF cosine.
 
-    Used only when the sentence embedding model can't be loaded. It is a
-    weaker signal than a real embedding (it matches shared vocabulary rather
-    than meaning, so "oak offcuts" vs "hardwood offcuts" scores lower than a
-    true embedding would give it), but it has zero external dependencies at
-    call time and keeps the rest of the matching pipeline fully functional —
-    a scoring step failing here must never take down every match calculation
-    with it.
+    Character 3-5-grams within word boundaries match word stems across
+    inflections, which matters for an agglutinative language like Turkish.
     """
     from sklearn.feature_extraction.text import TfidfVectorizer
     from sklearn.metrics.pairwise import cosine_similarity
 
     try:
-        matrix = TfidfVectorizer().fit_transform([text_a, text_b])
+        matrix = TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), sublinear_tf=True).fit_transform(
+            [text_a, text_b]
+        )
     except ValueError:
-        return 0.0  # e.g. both texts were empty or stopword-only
+        return 0.0
     return max(0.0, float(cosine_similarity(matrix[0], matrix[1])[0][0]))
 
 
-def semantic_similarity(text_a: str, text_b: str) -> float:
-    """Cosine similarity between two texts' embeddings, clipped to [0, 1].
-
-    Cosine similarity is naturally in [-1, 1]; for short descriptive text
-    about physical materials, negative similarity essentially never reflects
-    a meaningful signal, so it's clipped at 0 rather than rescaled, to avoid
-    inflating unrelated pairs.
-
-    Falls back to `_tfidf_similarity` if the embedding model isn't available.
-    """
-    model = _get_embedder()
+def raw_semantic_similarity(text_a: str, text_b: str) -> tuple[float, str]:
+    """Raw similarity and the backend that produced it."""
+    model = get_embedder()
     if model is None:
-        return _tfidf_similarity(text_a, text_b)
-
+        return _tfidf_similarity(text_a, text_b), "tfidf"
     embeddings = model.encode([text_a, text_b], normalize_embeddings=True)
-    cosine = float(np.dot(embeddings[0], embeddings[1]))
-    return max(0.0, cosine)
+    return max(0.0, float(np.dot(embeddings[0], embeddings[1]))), "embeddings"
+
+
+def calibrate(raw: float, backend: str) -> float:
+    low, high = SEMANTIC_CALIBRATION[backend]
+    return max(0.0, min(1.0, (raw - low) / (high - low)))
+
+
+def semantic_similarity(text_a: str, text_b: str) -> float:
+    """Calibrated 0-1 description fit between two texts."""
+    raw, backend = raw_semantic_similarity(text_a, text_b)
+    return calibrate(raw, backend)
 
 
 def quantity_fit_score(offered_value: float, offered_unit: str, needed_value: float, needed_unit: str) -> float:
-    """How well two quantities match in order of magnitude, as a 0-1 score.
-
-    Uses the ratio of the smaller to the larger (in tons), so an offer that
-    exactly meets the need scores 1.0, and the score degrades symmetrically
-    whether the offer is too small or absurdly larger than what's needed.
-    """
+    """Ratio of the smaller to the larger quantity (in tons): 1.0 when the
+    offer exactly meets the need, degrading symmetrically either way."""
     offered_tons = to_tons(offered_value, offered_unit)
     needed_tons = to_tons(needed_value, needed_unit)
     if offered_tons <= 0 or needed_tons <= 0:
         return 0.0
     return min(offered_tons, needed_tons) / max(offered_tons, needed_tons)
+
+
+# ---------------------------------------------------------------------------
+# Pair evaluation
+# ---------------------------------------------------------------------------
 
 
 @dataclass
@@ -215,113 +246,101 @@ class ScoredCandidate:
     final_score: float
     distance_km: float
     impact: dict[str, float]
+    similarity_backend: str = "tfidf"
+    quality_note: str | None = None
 
 
-def score_pair(material: Material, need: MaterialNeed, supplier: Business, consumer: Business) -> ScoredCandidate | None:
-    """Score one (material, need) pair. Returns None if it fails a hard filter."""
+@dataclass
+class PairEvaluation:
+    """Full verdict on one (material, need) pair, accepted or not."""
+
+    material: Material
+    need: MaterialNeed
+    accepted: bool
+    code: str  # "match" | "incompatible_category" | "out_of_range" | "description_mismatch" | "weak_fit"
+    reason: str
+    distance_km: float | None = None
+    scores: dict[str, float] = field(default_factory=dict)
+    candidate: ScoredCandidate | None = None
+
+
+def evaluate_pair(material: Material, need: MaterialNeed, supplier: Business, consumer: Business) -> PairEvaluation:
     rule_score = rule_compatibility_score(material.category, need.category)
     if rule_score <= 0.0:
-        return None  # not a compatible category pairing at all
+        return PairEvaluation(
+            material, need, False, "incompatible_category",
+            f"No known reuse path from {material.category.value.replace('_', ' ')} "
+            f"to a {need.category.value.replace('_', ' ')} need",
+        )
 
-    distance_km = haversine_distance_km(
-        supplier.latitude, supplier.longitude, consumer.latitude, consumer.longitude
-    )
+    distance_km = haversine_distance_km(supplier.latitude, supplier.longitude, consumer.latitude, consumer.longitude)
     if distance_km > need.max_distance_km:
-        return None  # outside the consumer's acceptable radius
+        return PairEvaluation(
+            material, need, False, "out_of_range",
+            f"{distance_km:.0f} km away, beyond the {need.max_distance_km:.0f} km limit",
+            distance_km=round(distance_km, 2),
+        )
 
-    proximity = 1.0 - (distance_km / need.max_distance_km)
-    proximity = max(0.0, min(1.0, proximity))
-
-    semantic = semantic_similarity(
-        _text_for_embedding(material.category.value, material.subcategory, material.description),
-        _text_for_embedding(need.category.value, need.subcategory, need.description),
-    )
-
+    material_text = _text_for_embedding(material.category.value, material.subcategory, material.description)
+    need_text = _text_for_embedding(need.category.value, need.subcategory, need.description)
+    raw, backend = raw_semantic_similarity(material_text, need_text)
+    semantic = calibrate(raw, backend)
+    proximity = max(0.0, min(1.0, 1.0 - distance_km / need.max_distance_km))
     quantity_fit = quantity_fit_score(
         material.quantity_value, material.quantity_unit, need.quantity_value, need.quantity_unit
     )
-
-    final_score = (
-        WEIGHT_SEMANTIC * semantic
-        + WEIGHT_RULE * rule_score
-        + WEIGHT_PROXIMITY * proximity
-        + WEIGHT_QUANTITY_FIT * quantity_fit
+    purity_multiplier, quality_note = purity_check(need_text, material_text)
+    final_score = purity_multiplier * rule_score * (
+        WEIGHT_SEMANTIC * semantic + WEIGHT_PROXIMITY * proximity + WEIGHT_QUANTITY_FIT * quantity_fit
     )
+    scores = {
+        "rule_score": round(rule_score, 4),
+        "semantic_score": round(semantic, 4),
+        "proximity_score": round(proximity, 4),
+        "quantity_fit_score": round(quantity_fit, 4),
+        "final_score": round(final_score, 4),
+    }
+
+    if semantic < MIN_DESCRIPTION_FIT:
+        return PairEvaluation(
+            material, need, False, "description_mismatch",
+            "Same broad category, but the descriptions don't describe a usable input for this need",
+            distance_km=round(distance_km, 2), scores=scores,
+        )
+    if final_score < MIN_FINAL_SCORE:
+        return PairEvaluation(
+            material, need, False, "weak_fit",
+            f"Overall fit {final_score:.2f} is below the {MIN_FINAL_SCORE:.2f} threshold for proposing a match",
+            distance_km=round(distance_km, 2), scores=scores,
+        )
 
     exchanged_tons = min(
         to_tons(material.quantity_value, material.quantity_unit),
         to_tons(need.quantity_value, need.quantity_unit),
     )
-    impact = estimate_impact(material.category, exchanged_tons, "ton", distance_km)
-
-    return ScoredCandidate(
+    candidate = ScoredCandidate(
         material=material,
         need=need,
-        rule_score=round(rule_score, 4),
-        semantic_score=round(semantic, 4),
-        proximity_score=round(proximity, 4),
-        quantity_fit_score=round(quantity_fit, 4),
-        final_score=round(final_score, 4),
         distance_km=round(distance_km, 2),
-        impact=impact,
+        impact=estimate_impact(material.category, exchanged_tons, "ton", distance_km),
+        similarity_backend=backend,
+        quality_note=quality_note,
+        **scores,
+    )
+    return PairEvaluation(
+        material, need, True, "match", "Proposed match",
+        distance_km=round(distance_km, 2), scores=scores, candidate=candidate,
     )
 
 
-def find_matches_for_need(db: Session, need: MaterialNeed, limit: int = 10) -> list[ScoredCandidate]:
-    """Score every listed, compatible-category material against one need."""
-    candidate_categories = [
-        m_cat for m_cat, compat in _compatibility_map().items() if need.category in compat
-    ]
-
-    materials = (
-        db.query(Material)
-        .filter(
-            Material.category.in_(candidate_categories),
-            Material.status == ListingStatus.LISTED,
-            Material.business_id != need.business_id,
-        )
-        .all()
-    )
-
-    consumer = db.get(Business, need.business_id)
-    scored: list[ScoredCandidate] = []
-    for material in materials:
-        supplier = db.get(Business, material.business_id)
-        result = score_pair(material, need, supplier, consumer)
-        if result is not None:
-            scored.append(result)
-
-    scored.sort(key=lambda c: c.final_score, reverse=True)
-    return scored[:limit]
+def score_pair(material: Material, need: MaterialNeed, supplier: Business, consumer: Business) -> ScoredCandidate | None:
+    """Score one pair; None if it fails any filter."""
+    return evaluate_pair(material, need, supplier, consumer).candidate
 
 
-def find_matches_for_material(db: Session, material: Material, limit: int = 10) -> list[ScoredCandidate]:
-    """The supply-side mirror of `find_matches_for_need`: score every open,
-    compatible need against one newly listed material, so a business that
-    lists surplus immediately sees who could use it instead of waiting for a
-    buyer to come looking."""
-    need_categories = list(_compatibility_map().get(material.category, {}).keys())
-
-    needs = (
-        db.query(MaterialNeed)
-        .filter(
-            MaterialNeed.category.in_(need_categories),
-            MaterialNeed.status == ListingStatus.LISTED,
-            MaterialNeed.business_id != material.business_id,
-        )
-        .all()
-    )
-
-    supplier = db.get(Business, material.business_id)
-    scored: list[ScoredCandidate] = []
-    for need in needs:
-        consumer = db.get(Business, need.business_id)
-        result = score_pair(material, need, supplier, consumer)
-        if result is not None:
-            scored.append(result)
-
-    scored.sort(key=lambda c: c.final_score, reverse=True)
-    return scored[:limit]
+# ---------------------------------------------------------------------------
+# Search in both directions
+# ---------------------------------------------------------------------------
 
 
 @lru_cache(maxsize=1)
@@ -332,10 +351,66 @@ def _compatibility_map():
     return COMPATIBILITY
 
 
+def screen_need(db: Session, need: MaterialNeed) -> list[PairEvaluation]:
+    """Evaluate every listed material from other businesses against a need,
+    including the ones that get ruled out, so the decision is inspectable."""
+    materials = (
+        db.query(Material)
+        .filter(Material.status == ListingStatus.LISTED, Material.business_id != need.business_id)
+        .all()
+    )
+    consumer = db.get(Business, need.business_id)
+    return [evaluate_pair(m, need, db.get(Business, m.business_id), consumer) for m in materials]
+
+
+def find_matches_for_need(db: Session, need: MaterialNeed, limit: int = 10) -> list[ScoredCandidate]:
+    """Ranked proposals for one need."""
+    candidate_categories = [m_cat for m_cat, compat in _compatibility_map().items() if need.category in compat]
+    materials = (
+        db.query(Material)
+        .filter(
+            Material.category.in_(candidate_categories),
+            Material.status == ListingStatus.LISTED,
+            Material.business_id != need.business_id,
+        )
+        .all()
+    )
+    consumer = db.get(Business, need.business_id)
+    scored = [
+        c for m in materials
+        if (c := score_pair(m, need, db.get(Business, m.business_id), consumer)) is not None
+    ]
+    scored.sort(key=lambda c: c.final_score, reverse=True)
+    return scored[:limit]
+
+
+def find_matches_for_material(db: Session, material: Material, limit: int = 10) -> list[ScoredCandidate]:
+    """The supply-side mirror of `find_matches_for_need`: rank every open,
+    compatible need for one newly listed material, so a business that lists
+    surplus immediately sees who could use it."""
+    need_categories = list(_compatibility_map().get(material.category, {}).keys())
+    needs = (
+        db.query(MaterialNeed)
+        .filter(
+            MaterialNeed.category.in_(need_categories),
+            MaterialNeed.status == ListingStatus.LISTED,
+            MaterialNeed.business_id != material.business_id,
+        )
+        .all()
+    )
+    supplier = db.get(Business, material.business_id)
+    scored = [
+        c for n in needs
+        if (c := score_pair(material, n, supplier, db.get(Business, n.business_id))) is not None
+    ]
+    scored.sort(key=lambda c: c.final_score, reverse=True)
+    return scored[:limit]
+
+
 def persist_match(db: Session, candidate: ScoredCandidate) -> Match:
     """Insert a match, or refresh the scores of an existing one for the same
-    (material, need) pair. The match's lifecycle status is left untouched on
-    refresh, so re-running the matcher never resets an accepted exchange."""
+    (material, need) pair. The lifecycle status is left untouched on refresh,
+    so re-running the matcher never resets an accepted exchange."""
     fields = dict(
         rule_score=candidate.rule_score,
         semantic_score=candidate.semantic_score,
@@ -343,6 +418,8 @@ def persist_match(db: Session, candidate: ScoredCandidate) -> Match:
         quantity_fit_score=candidate.quantity_fit_score,
         final_score=candidate.final_score,
         distance_km=candidate.distance_km,
+        similarity_backend=candidate.similarity_backend,
+        quality_note=candidate.quality_note,
         **candidate.impact,
     )
     match = (

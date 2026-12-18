@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.database import Base, engine
+from app.matching import similarity_backend, start_embedder_warmup
 from app.routers import businesses, materials, needs, matches
 
 Base.metadata.create_all(bind=engine)
@@ -34,6 +35,13 @@ app.include_router(needs.router)
 app.include_router(matches.router)
 
 
+@app.on_event("startup")
+def warm_up_semantic_model() -> None:
+    # Load (and on first run, download) the embedding model in the
+    # background; requests are served with the TF-IDF backend until then.
+    start_embedder_warmup()
+
+
 @app.get("/health")
 def health():
-    return {"status": "ok"}
+    return {"status": "ok", "similarity_backend": similarity_backend()}

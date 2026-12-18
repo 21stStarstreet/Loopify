@@ -84,6 +84,8 @@ class MatchOut(BaseModel):
     final_score: float
     distance_km: float
     tons_diverted: float
+    similarity_backend: str = "tfidf"
+    quality_note: Optional[str] = None
     estimated_transport_cost_usd: float
     estimated_disposal_cost_avoided_usd: float
     estimated_co2e_saved_kg: float

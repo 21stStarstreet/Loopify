@@ -20,6 +20,8 @@ def _to_detail(match: models.Match) -> schemas.MatchDetail:
         final_score=match.final_score,
         distance_km=match.distance_km,
         tons_diverted=match.tons_diverted,
+        similarity_backend=match.similarity_backend,
+        quality_note=match.quality_note,
         estimated_transport_cost_usd=match.estimated_transport_cost_usd,
         estimated_disposal_cost_avoided_usd=match.estimated_disposal_cost_avoided_usd,
         estimated_co2e_saved_kg=match.estimated_co2e_saved_kg,

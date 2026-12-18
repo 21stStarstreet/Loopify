@@ -68,6 +68,8 @@ def find_matches(need_id: int, persist: bool = True, limit: int = 10, db: Sessio
                 quantity_fit_score=c.quantity_fit_score,
                 final_score=c.final_score,
                 distance_km=c.distance_km,
+                similarity_backend=c.similarity_backend,
+                quality_note=c.quality_note,
                 status=models.MatchStatus.PROPOSED,
                 created_at=need.created_at,
                 **c.impact,

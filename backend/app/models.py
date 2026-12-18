@@ -167,6 +167,10 @@ class Match(Base):
 
     distance_km = Column(Float, nullable=False)
     tons_diverted = Column(Float, nullable=False, default=0.0)
+    # which semantic backend produced semantic_score ("embeddings" or "tfidf")
+    similarity_backend = Column(String(20), nullable=False, default="tfidf")
+    # set when a purity requirement ranked this match down (see quality.py)
+    quality_note = Column(String(300), nullable=True)
     estimated_transport_cost_usd = Column(Float, nullable=False)
     estimated_disposal_cost_avoided_usd = Column(Float, nullable=False)
     estimated_co2e_saved_kg = Column(Float, nullable=False)
