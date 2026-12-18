@@ -22,8 +22,17 @@ def create_need(payload: schemas.MaterialNeedCreate, db: Session = Depends(get_d
 
 
 @router.get("/", response_model=list[schemas.MaterialNeedOut])
-def list_needs(db: Session = Depends(get_db)):
-    return db.query(models.MaterialNeed).order_by(models.MaterialNeed.id).all()
+def list_needs(
+    business_id: int | None = None,
+    status: models.ListingStatus | None = None,
+    db: Session = Depends(get_db),
+):
+    query = db.query(models.MaterialNeed)
+    if business_id is not None:
+        query = query.filter(models.MaterialNeed.business_id == business_id)
+    if status is not None:
+        query = query.filter(models.MaterialNeed.status == status)
+    return query.order_by(models.MaterialNeed.id).all()
 
 
 @router.get("/{need_id}", response_model=schemas.MaterialNeedOut)
@@ -59,6 +68,7 @@ def find_matches(need_id: int, persist: bool = True, limit: int = 10, db: Sessio
                 quantity_fit_score=c.quantity_fit_score,
                 final_score=c.final_score,
                 distance_km=c.distance_km,
+                status=models.MatchStatus.PROPOSED,
                 created_at=need.created_at,
                 **c.impact,
             )

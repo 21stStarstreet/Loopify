@@ -21,6 +21,7 @@ def _to_detail(match: models.Match) -> schemas.MatchDetail:
         estimated_transport_cost_usd=match.estimated_transport_cost_usd,
         estimated_disposal_cost_avoided_usd=match.estimated_disposal_cost_avoided_usd,
         estimated_co2e_saved_kg=match.estimated_co2e_saved_kg,
+        status=match.status,
         created_at=match.created_at,
         material=match.material,
         need=match.need,
@@ -29,9 +30,32 @@ def _to_detail(match: models.Match) -> schemas.MatchDetail:
     )
 
 
+# Transitions allowed from each current status. A match starts PROPOSED and
+# can move forward to an outcome, but never backward once decided — e.g. you
+# can't "un-complete" an exchange that already happened.
+_ALLOWED_TRANSITIONS: dict[models.MatchStatus, set[models.MatchStatus]] = {
+    models.MatchStatus.PROPOSED: {models.MatchStatus.ACCEPTED, models.MatchStatus.DECLINED},
+    models.MatchStatus.ACCEPTED: {models.MatchStatus.COMPLETED, models.MatchStatus.DECLINED},
+    models.MatchStatus.COMPLETED: set(),
+    models.MatchStatus.DECLINED: set(),
+}
+
+
 @router.get("/", response_model=list[schemas.MatchDetail])
-def list_matches(db: Session = Depends(get_db)):
-    matches = db.query(models.Match).order_by(models.Match.final_score.desc()).all()
+def list_matches(
+    need_id: int | None = None,
+    material_id: int | None = None,
+    status: models.MatchStatus | None = None,
+    db: Session = Depends(get_db),
+):
+    query = db.query(models.Match)
+    if need_id is not None:
+        query = query.filter(models.Match.need_id == need_id)
+    if material_id is not None:
+        query = query.filter(models.Match.material_id == material_id)
+    if status is not None:
+        query = query.filter(models.Match.status == status)
+    matches = query.order_by(models.Match.final_score.desc()).all()
     return [_to_detail(m) for m in matches]
 
 
@@ -43,12 +67,63 @@ def get_match(match_id: int, db: Session = Depends(get_db)):
     return _to_detail(match)
 
 
+@router.patch("/{match_id}/status", response_model=schemas.MatchDetail)
+def update_match_status(match_id: int, payload: schemas.MatchStatusUpdate, db: Session = Depends(get_db)):
+    """Move a match through its lifecycle (propose -> accept -> complete, or
+    decline at any point before completion).
+
+    Accepting a match takes the underlying material and need off the market
+    (status -> MATCHED) so the matching engine stops proposing them to other
+    needs/materials. Completing or declining doesn't change the listing
+    status further here: a completed exchange is handled as a follow-up
+    listing update (e.g. archiving), and a decline simply releases nothing
+    extra since the listings were never locked for a merely-proposed match.
+    """
+    match = db.get(models.Match, match_id)
+    if match is None:
+        raise HTTPException(status_code=404, detail="Match not found")
+
+    current = models.MatchStatus(match.status)
+    target = payload.status
+    if target == current:
+        return _to_detail(match)
+    if target not in _ALLOWED_TRANSITIONS.get(current, set()):
+        raise HTTPException(
+            status_code=409,
+            detail=f"Cannot move a match from '{current.value}' to '{target.value}'",
+        )
+
+    match.status = target
+
+    if target == models.MatchStatus.ACCEPTED:
+        match.material.status = models.ListingStatus.MATCHED
+        match.need.status = models.ListingStatus.MATCHED
+    elif target == models.MatchStatus.DECLINED and current == models.MatchStatus.ACCEPTED:
+        # Releasing an accepted-but-not-completed match: reopen the listings
+        # so the matching engine can propose them again.
+        match.material.status = models.ListingStatus.LISTED
+        match.need.status = models.ListingStatus.LISTED
+    elif target == models.MatchStatus.COMPLETED:
+        match.material.status = models.ListingStatus.CLAIMED
+        match.need.status = models.ListingStatus.CLAIMED
+
+    db.commit()
+    db.refresh(match)
+    return _to_detail(match)
+
+
 @router.get("/summary/impact")
 def impact_summary(db: Session = Depends(get_db)):
     """Aggregate impact across all recorded matches — the headline numbers
     for a dashboard or pitch: total CO2e saved, total disposal cost avoided,
-    and how many matches contributed to them."""
+    and how many matches contributed to them.
+
+    Totals cover every proposed match (the platform's identified potential);
+    `completed_matches` and `completed_co2e_saved_kg` isolate exchanges that
+    actually happened, since a pitch should be able to distinguish the two.
+    """
     matches = db.query(models.Match).all()
+    completed = [m for m in matches if m.status == models.MatchStatus.COMPLETED]
     return {
         "total_matches": len(matches),
         "total_co2e_saved_kg": round(sum(m.estimated_co2e_saved_kg for m in matches), 2),
@@ -56,4 +131,6 @@ def impact_summary(db: Session = Depends(get_db)):
             sum(m.estimated_disposal_cost_avoided_usd for m in matches), 2
         ),
         "total_transport_cost_usd": round(sum(m.estimated_transport_cost_usd for m in matches), 2),
+        "completed_matches": len(completed),
+        "completed_co2e_saved_kg": round(sum(m.estimated_co2e_saved_kg for m in completed), 2),
     }
