@@ -5,11 +5,13 @@ import MaterialForm from './components/MaterialForm'
 import NeedForm from './components/NeedForm'
 import MaterialsBrowser from './components/MaterialsBrowser'
 import BusinessView from './components/BusinessView'
+import MapView from './components/MapView'
 
-type Tab = 'dashboard' | 'browse' | 'material' | 'need' | 'business'
+type Tab = 'dashboard' | 'map' | 'browse' | 'material' | 'need' | 'business'
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'dashboard', label: 'Dashboard' },
+  { id: 'map', label: 'Map' },
   { id: 'browse', label: 'Browse materials' },
   { id: 'material', label: 'List material' },
   { id: 'need', label: 'Post a need' },
@@ -60,6 +62,7 @@ function App() {
 
       <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
         {tab === 'dashboard' && <Dashboard />}
+        {tab === 'map' && <MapView businesses={businesses} />}
         {tab === 'browse' && <MaterialsBrowser businesses={businesses} />}
         {tab === 'material' && (
           <MaterialForm
