@@ -168,6 +168,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     headers: { 'Content-Type': 'application/json' },
     ...init,
   })
+  if (res.status === 502 || res.status === 504) {
+    // The dev server's /api proxy answers 502 when nothing listens on the backend port.
+    throw new Error('the backend is not reachable')
+  }
   if (!res.ok) {
     const body = await res.text()
     throw new Error(`${res.status} ${res.statusText}: ${body}`)

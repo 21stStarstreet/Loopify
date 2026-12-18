@@ -87,7 +87,7 @@ export default function Dashboard() {
   if (loadError) {
     return (
       <div className="border-l-[3px] border-signal bg-signal-wash px-4 py-3 text-ink">
-        The overview could not be loaded ({loadError}). Check that the backend is running on port 8000, then{' '}
+        The overview could not be loaded: {loadError}. Start the backend with uvicorn on port 8000, then{' '}
         <button type="button" onClick={refresh} className="link">
           try again
         </button>
