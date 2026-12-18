@@ -20,7 +20,7 @@ function Ledger({ summary }: { summary: ImpactSummary }) {
   const head = 'whitespace-nowrap px-4 pb-2 pt-3 text-right text-[13px] font-medium text-copper-light/80'
   return (
     <div className="overflow-x-auto border border-copper-wash/15">
-      <table className="w-full min-w-[640px] border-collapse">
+      <table className="w-full min-w-[760px] border-collapse">
         <thead>
           <tr className="border-b border-copper-wash/20">
             <th className="px-4 pb-2 pt-3 text-left text-[13px] font-medium text-copper-light/80">Stage</th>
@@ -36,8 +36,8 @@ function Ledger({ summary }: { summary: ImpactSummary }) {
             const t: ImpactTotals = summary[key]
             return (
               <tr key={key} className="border-b border-copper-wash/10 last:border-b-0">
-                <th scope="row" className="px-4 py-3 text-left align-top">
-                  <span className="block font-semibold text-copper-wash">{label}</span>
+                <th scope="row" className="min-w-[12rem] px-4 py-3 text-left align-top">
+                  <span className="block whitespace-nowrap font-semibold text-copper-wash">{label}</span>
                   <span className="block text-[13px] font-normal text-copper-wash/55">{note}</span>
                 </th>
                 <td className={`${cell} text-copper-wash`}>{t.matches}</td>
