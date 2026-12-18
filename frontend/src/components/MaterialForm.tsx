@@ -9,6 +9,14 @@ interface Props {
   onCreated: (m: Material) => void
 }
 
+export const UNITS = [
+  { value: 'ton', label: 'tonnes' },
+  { value: 'kg', label: 'kg' },
+  { value: 'm3', label: 'cubic metres' },
+  { value: 'piece', label: 'pieces' },
+  { value: 'liter', label: 'litres' },
+]
+
 export default function MaterialForm({ businesses, onBusinessCreated, onCreated }: Props) {
   const [businessId, setBusinessId] = useState<number | null>(null)
   const [category, setCategory] = useState(MATERIAL_CATEGORIES[0].value)
@@ -19,7 +27,7 @@ export default function MaterialForm({ businesses, onBusinessCreated, onCreated 
   const [condition, setCondition] = useState(MATERIAL_CONDITIONS[0].value)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [success, setSuccess] = useState(false)
+  const [listed, setListed] = useState<string | null>(null)
   const [results, setResults] = useState<MatchDetail[] | null>(null)
 
   async function handleSubmit(e: React.FormEvent) {
@@ -27,7 +35,7 @@ export default function MaterialForm({ businesses, onBusinessCreated, onCreated 
     if (!businessId) return
     setSubmitting(true)
     setError(null)
-    setSuccess(false)
+    setListed(null)
     setResults(null)
     try {
       const material = await api.createMaterial({
@@ -43,137 +51,179 @@ export default function MaterialForm({ businesses, onBusinessCreated, onCreated 
       // Supply-side matching: show right away which open needs this
       // material could fill, instead of waiting for a buyer to search.
       await api.findNeedsForMaterial(material.id)
-      const forMaterial = await api.listMatches({ material_id: material.id })
-      setResults(forMaterial)
-      setSuccess(true)
+      setResults(await api.listMatches({ material_id: material.id }))
+      setListed(material.subcategory ?? material.category.replace('_', ' '))
       setSubcategory('')
       setDescription('')
       setQuantityValue('')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to list material')
+      setError(err instanceof Error ? err.message : 'unknown error')
     } finally {
       setSubmitting(false)
     }
   }
 
   return (
-    <div className="max-w-xl space-y-6">
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <div className="grid gap-10 lg:grid-cols-[minmax(0,30rem)_1fr]">
       <div>
-        <label className="label">Your business</label>
-        <BusinessPicker
-          businesses={businesses}
-          value={businessId}
-          onChange={setBusinessId}
-          onCreated={onBusinessCreated}
-        />
-      </div>
+        <h2 className="h-section">List a material</h2>
+        <p className="mt-1 text-ink-soft">
+          Describe surplus you would otherwise pay to dispose of. Loopify checks it against every open need in range.
+        </p>
 
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className="label">Category</label>
-          <select className="input w-full" value={category} onChange={(e) => setCategory(e.target.value as typeof category)}>
-            {MATERIAL_CATEGORIES.map((c) => (
-              <option key={c.value} value={c.value}>
-                {c.label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className="label">Condition</label>
-          <select className="input w-full" value={condition} onChange={(e) => setCondition(e.target.value as typeof condition)}>
-            {MATERIAL_CONDITIONS.map((c) => (
-              <option key={c.value} value={c.value}>
-                {c.label}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+        <form onSubmit={handleSubmit} className="mt-6 space-y-5">
+          <div>
+            <span className="label">Your business</span>
+            <BusinessPicker
+              businesses={businesses}
+              value={businessId}
+              onChange={setBusinessId}
+              onCreated={onBusinessCreated}
+            />
+          </div>
 
-      <div>
-        <label className="label">Subcategory (optional)</label>
-        <input
-          className="input w-full"
-          placeholder="e.g. oak offcuts, stainless steel shavings"
-          value={subcategory}
-          onChange={(e) => setSubcategory(e.target.value)}
-        />
-      </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="label" htmlFor="m-category">
+                Material type
+              </label>
+              <select
+                id="m-category"
+                className="input"
+                value={category}
+                onChange={(e) => setCategory(e.target.value as typeof category)}
+              >
+                {MATERIAL_CATEGORIES.map((c) => (
+                  <option key={c.value} value={c.value}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="label" htmlFor="m-condition">
+                Condition
+              </label>
+              <select
+                id="m-condition"
+                className="input"
+                value={condition}
+                onChange={(e) => setCondition(e.target.value as typeof condition)}
+              >
+                {MATERIAL_CONDITIONS.map((c) => (
+                  <option key={c.value} value={c.value}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
 
-      <div>
-        <label className="label">Description</label>
-        <textarea
-          required
-          className="input w-full"
-          rows={3}
-          placeholder="Describe the material: condition, typical size, what it would be good for..."
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-        />
-      </div>
+          <div>
+            <label className="label" htmlFor="m-sub">
+              What exactly is it <span className="font-normal text-ink-faint">(optional)</span>
+            </label>
+            <input
+              id="m-sub"
+              className="input"
+              placeholder="Oak offcuts, stainless steel shavings"
+              value={subcategory}
+              onChange={(e) => setSubcategory(e.target.value)}
+            />
+          </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className="label">Quantity</label>
-          <input
-            required
-            type="number"
-            step="any"
-            className="input w-full"
-            value={quantityValue}
-            onChange={(e) => setQuantityValue(e.target.value)}
-          />
-        </div>
-        <div>
-          <label className="label">Unit</label>
-          <select className="input w-full" value={quantityUnit} onChange={(e) => setQuantityUnit(e.target.value)}>
-            <option value="ton">ton</option>
-            <option value="kg">kg</option>
-            <option value="m3">m³</option>
-            <option value="piece">piece</option>
-            <option value="liter">liter</option>
-          </select>
-        </div>
-      </div>
+          <div>
+            <label className="label" htmlFor="m-desc">
+              Description
+            </label>
+            <textarea
+              id="m-desc"
+              required
+              className="input"
+              rows={4}
+              placeholder="Size, moisture, purity, packaging, what it would be good for. Write in any language."
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+            />
+          </div>
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
-      {success && <p className="text-sm text-emerald-700">Material listed and matched against open needs.</p>}
+          <div className="grid grid-cols-[1fr_10rem] gap-3">
+            <div>
+              <label className="label" htmlFor="m-qty">
+                Quantity available
+              </label>
+              <input
+                id="m-qty"
+                required
+                type="number"
+                min="0"
+                step="any"
+                className="input"
+                value={quantityValue}
+                onChange={(e) => setQuantityValue(e.target.value)}
+              />
+            </div>
+            <div>
+              <label className="label" htmlFor="m-unit">
+                Unit
+              </label>
+              <select id="m-unit" className="input" value={quantityUnit} onChange={(e) => setQuantityUnit(e.target.value)}>
+                {UNITS.map((u) => (
+                  <option key={u.value} value={u.value}>
+                    {u.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
 
-      <button
-        type="submit"
-        disabled={submitting || !businessId}
-        className="rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
-      >
-        {submitting ? 'Listing...' : 'List material'}
-      </button>
-    </form>
-
-      {results !== null && (
-        <div className="space-y-3">
-          <h3 className="text-sm font-semibold text-slate-700">
-            {results.length > 0
-              ? `${results.length} business(es) could use this material`
-              : 'No open need fits this material yet'}
-          </h3>
-          {results.length === 0 && (
-            <p className="text-sm text-slate-500">
-              It stays listed: as soon as a compatible business within range posts a need,
-              Loopify will propose this material to them.
+          {error && (
+            <p className="border-l-[3px] border-signal bg-signal-wash px-3 py-2 text-sm text-ink">
+              The material was not listed ({error}).
             </p>
           )}
-          {results.map((m) => (
-            <MatchCard
-              key={m.id}
-              match={m}
-              onStatusChange={(updated) =>
-                setResults((prev) => prev?.map((r) => (r.id === updated.id ? updated : r)) ?? prev)
-              }
-            />
-          ))}
-        </div>
-      )}
+
+          <button type="submit" disabled={submitting || !businessId} className="btn-apricot">
+            {submitting ? 'Listing and matching' : 'List material and find buyers'}
+          </button>
+          {!businessId && <p className="text-sm text-ink-faint">Choose or add your business first.</p>}
+        </form>
+      </div>
+
+      <div className="space-y-4 lg:border-l lg:border-rule lg:pl-10">
+        {results === null ? (
+          <div className="max-w-md text-[15px] leading-relaxed text-ink-soft">
+            <h3 className="font-display text-xl font-semibold text-ink">What happens next</h3>
+            <p className="mt-2">
+              Every open need is screened for a compatible material type, the buyer's distance limit and how well your
+              description fits what they asked for. Matches appear here, ranked, with the tonnes and CO2e they would save.
+            </p>
+          </div>
+        ) : (
+          <>
+            <h3 className="font-display text-xl font-semibold text-ink">
+              {results.length > 0
+                ? `${results.length} ${results.length === 1 ? 'business' : 'businesses'} could use your ${listed}`
+                : `Your ${listed} is listed`}
+            </h3>
+            {results.length === 0 && (
+              <p className="max-w-md text-ink-soft">
+                No open need fits it yet. It stays listed, and Loopify will propose it as soon as a compatible business
+                in range posts a need.
+              </p>
+            )}
+            {results.map((m) => (
+              <MatchCard
+                key={m.id}
+                match={m}
+                onStatusChange={(updated) =>
+                  setResults((prev) => prev?.map((r) => (r.id === updated.id ? updated : r)) ?? prev)
+                }
+              />
+            ))}
+          </>
+        )}
+      </div>
     </div>
   )
 }
