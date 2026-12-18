@@ -35,7 +35,7 @@ function App() {
     <div className="min-h-screen">
       <header className="bg-ink text-paper">
         <div className="mx-auto max-w-5xl px-4 sm:px-6">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 pt-5">
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 pt-5">
             <h1 className="leading-none">
               <Logo className="h-10 w-auto text-copper-wash" />
             </h1>
