@@ -270,7 +270,7 @@ def evaluate_pair(material: Material, need: MaterialNeed, supplier: Business, co
         return PairEvaluation(
             material, need, False, "incompatible_category",
             f"No known reuse path from {material.category.value.replace('_', ' ')} "
-            f"to a {need.category.value.replace('_', ' ')} need",
+            f"to this {need.category.value.replace('_', ' ')} need",
         )
 
     distance_km = haversine_distance_km(supplier.latitude, supplier.longitude, consumer.latitude, consumer.longitude)
@@ -304,7 +304,7 @@ def evaluate_pair(material: Material, need: MaterialNeed, supplier: Business, co
     if semantic < MIN_DESCRIPTION_FIT:
         return PairEvaluation(
             material, need, False, "description_mismatch",
-            "Same broad category, but the descriptions don't describe a usable input for this need",
+            "The category could fit, but the listing doesn't describe the input this buyer is asking for",
             distance_km=round(distance_km, 2), scores=scores,
         )
     if final_score < MIN_FINAL_SCORE:
