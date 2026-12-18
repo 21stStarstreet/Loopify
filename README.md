@@ -1,4 +1,9 @@
-# Loopify
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="brand/loopify-wordmark-dark.png">
+    <img src="brand/loopify-wordmark-light.png" alt="Loopify" width="340">
+  </picture>
+</h1>
 
 **One business's waste is another business's raw material. Loopify finds the match.**
 
@@ -185,6 +190,7 @@ backend/   FastAPI, SQLAlchemy, SQLite (Postgres-ready via LOOPIFY_DATABASE_URL)
   app/evaluate.py     labeled semantic benchmark
   tests/              pytest suite
 frontend/  React, TypeScript, Vite, Tailwind, Leaflet
+brand/     logo, wordmark and icon (SVG and PNG)
 ```
 
 ## Limitations and next steps
