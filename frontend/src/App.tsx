@@ -36,7 +36,7 @@ function App() {
         <div className="mx-auto max-w-5xl px-4 sm:px-6">
           <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 pt-5">
             <h1 className="font-display text-[34px] font-bold leading-none tracking-tight text-copper-wash">
-              Loopify
+              L<span className="text-copper">oo</span>pify
             </h1>
             <p className="text-sm text-copper-light">
               Surplus from one workshop, raw material for the next. Malatya region.
