@@ -88,12 +88,12 @@ export default function MatchCard({ match, onStatusChange }: Props) {
 
   return (
     <article className={`panel ${match.status === 'declined' ? 'opacity-60' : ''}`}>
-      {/* Route */}
-      <div className="grid grid-cols-[1fr_auto] gap-x-6 px-5 pt-5">
+      {/* Route: stacked on phones, side by side from sm up */}
+      <div className="grid gap-x-6 gap-y-4 px-5 pt-5 sm:grid-cols-[1fr_auto]">
         <div className="min-w-0">
-          <div className="grid grid-cols-[minmax(0,1fr)_minmax(64px,0.8fr)_minmax(0,1fr)] items-center gap-3">
+          <div className="grid gap-1 sm:grid-cols-[minmax(0,1fr)_minmax(64px,0.8fr)_minmax(0,1fr)] sm:items-center sm:gap-3">
             <div className="min-w-0">
-              <p className="font-semibold leading-snug text-ink [overflow-wrap:anywhere]">{match.supplier.name}</p>
+              <p className="font-semibold leading-snug text-ink">{match.supplier.name}</p>
               <p className="text-[13px] text-ink-faint">{match.supplier.region ?? match.supplier.city}</p>
             </div>
             <div className="relative flex items-center py-5" aria-hidden="true">
@@ -107,20 +107,20 @@ export default function MatchCard({ match, onStatusChange }: Props) {
                 {formatTons(match.tons_diverted)}
               </span>
             </div>
-            <div className="min-w-0 text-right">
-              <p className="font-semibold leading-snug text-ink [overflow-wrap:anywhere]">{match.consumer.name}</p>
+            <div className="min-w-0 sm:text-right">
+              <p className="font-semibold leading-snug text-ink">{match.consumer.name}</p>
               <p className="text-[13px] text-ink-faint">{match.consumer.region ?? match.consumer.city}</p>
             </div>
           </div>
-          <p className="mt-2 text-[15px] first-letter:uppercase text-ink">{material}</p>
+          <p className="mt-2 text-[15px] text-ink first-letter:uppercase">{material}</p>
         </div>
 
-        <div className="border-l border-rule-soft pl-5 text-right">
+        <div className="flex items-baseline gap-3 border-t border-rule-soft pt-3 sm:block sm:border-l sm:border-t-0 sm:pl-5 sm:pt-0 sm:text-right">
           <p className="font-display text-[40px] font-bold leading-none text-ink">
             {Math.round(match.final_score * 100)}
           </p>
           <p className="text-[13px] text-ink-soft">fit out of 100</p>
-          <p className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-medium text-ink">
+          <p className="ml-auto inline-flex items-center gap-1.5 text-[13px] font-medium text-ink sm:ml-0 sm:mt-2">
             <span className={`inline-block h-2.5 w-2.5 ${STATUS_SWATCH[match.status]}`} />
             {STATUS_LABEL[match.status]}
           </p>
