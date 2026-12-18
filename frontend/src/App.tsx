@@ -32,17 +32,17 @@ function App() {
 
   return (
     <div className="min-h-screen">
-      <header className="border-b-2 border-ink bg-paper">
+      <header className="bg-ink text-paper">
         <div className="mx-auto max-w-5xl px-4 sm:px-6">
           <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 pt-5">
-            <h1 className="font-display text-[34px] font-bold leading-none tracking-tight text-ink">
+            <h1 className="font-display text-[34px] font-bold leading-none tracking-tight text-copper-wash">
               Loopify
             </h1>
-            <p className="text-sm text-ink-soft">
+            <p className="text-sm text-copper-light">
               Surplus from one workshop, raw material for the next. Malatya region.
             </p>
           </div>
-          <nav className="-mb-[2px] mt-4 flex flex-wrap gap-x-6" aria-label="Sections">
+          <nav className="mt-4 flex flex-wrap gap-x-6" aria-label="Sections">
             {TABS.map((t) => (
               <button
                 key={t.id}
@@ -50,8 +50,8 @@ function App() {
                 aria-current={tab === t.id ? 'page' : undefined}
                 className={`border-b-[3px] pb-2 pt-1 text-[15px] font-semibold transition-colors ${
                   tab === t.id
-                    ? 'border-copper text-ink'
-                    : 'border-transparent text-ink-faint hover:text-ink'
+                    ? 'border-copper text-copper-wash'
+                    : 'border-transparent text-copper-wash/60 hover:text-copper-wash'
                 }`}
               >
                 {t.label}
