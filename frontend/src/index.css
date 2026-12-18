@@ -2,10 +2,12 @@
 
 /*
  * Loopify design tokens.
- * Palette drawn from the subject: concrete and weighbridge-ticket paper for
- * surfaces, Euphrates-slate ink for structure, Malatya apricot for material
- * on the move, copper-oxide for completed exchanges, a signal red reserved
- * for regulated waste. Structure comes from 1px rules, not shadows.
+ * Cool, quiet surfaces (concrete and weighbridge-ticket paper) with
+ * Euphrates-slate ink for structure. Color is reserved for material on the
+ * move: a burnt-copper ramp for flows and actions, emerald for completed
+ * exchanges and positive impact, a signal red only for regulated waste.
+ * The copper never becomes a background, so the page stays out of the
+ * cream-and-terracotta look. Structure comes from 1px rules, not shadows.
  */
 @theme {
   --color-concrete: #e6e7e2;
@@ -15,13 +17,15 @@
   --color-ink-faint: #7d8a91;
   --color-rule: #c4c8c1;
   --color-rule-soft: #dcdfd8;
-  --color-apricot: #e8912d;
-  --color-apricot-deep: #b8661a;
-  --color-apricot-wash: #fbecd8;
-  --color-oxide: #2e7a68;
-  --color-oxide-wash: #dcebe5;
-  --color-signal: #b9412e;
-  --color-signal-wash: #f6e1dc;
+  --color-copper: #d2693c;
+  --color-copper-light: #e8a067;
+  --color-copper-deep: #a14e22;
+  --color-copper-dark: #6a2e14;
+  --color-copper-wash: #fce9d8;
+  --color-oxide: #2e7d5b;
+  --color-oxide-wash: #d6f7e8;
+  --color-signal: #a8323e;
+  --color-signal-wash: #f6dee1;
 
   --font-sans: "Barlow", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Barlow Condensed", "Barlow", ui-sans-serif, sans-serif;
@@ -40,11 +44,11 @@ html {
 }
 
 ::selection {
-  background: var(--color-apricot-wash);
+  background: var(--color-copper-wash);
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-apricot);
+  outline: 2px solid var(--color-copper);
   outline-offset: 2px;
 }
 
@@ -70,14 +74,14 @@ html {
 @utility btn-primary {
   @apply btn border-ink bg-ink text-paper hover:bg-ink-soft;
 }
-@utility btn-apricot {
-  @apply btn border-apricot-deep bg-apricot text-ink hover:bg-apricot-deep hover:text-paper;
+@utility btn-copper {
+  @apply btn border-copper-deep bg-copper-deep text-paper hover:border-copper-dark hover:bg-copper-dark;
 }
 @utility btn-quiet {
   @apply btn border-rule bg-transparent text-ink hover:border-ink;
 }
 @utility link {
-  @apply font-medium text-ink underline decoration-apricot decoration-2 underline-offset-4 hover:decoration-ink;
+  @apply font-medium text-ink underline decoration-copper decoration-2 underline-offset-4 hover:decoration-ink;
 }
 @utility h-section {
   @apply font-display text-2xl font-semibold leading-tight text-ink;
