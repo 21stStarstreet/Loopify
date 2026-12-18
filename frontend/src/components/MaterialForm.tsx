@@ -183,7 +183,7 @@ export default function MaterialForm({ businesses, onBusinessCreated, onCreated 
             </p>
           )}
 
-          <button type="submit" disabled={submitting || !businessId} className="btn-apricot">
+          <button type="submit" disabled={submitting || !businessId} className="btn-copper">
             {submitting ? 'Listing and matching' : 'List material and find buyers'}
           </button>
           {!businessId && <p className="text-sm text-ink-faint">Choose or add your business first.</p>}

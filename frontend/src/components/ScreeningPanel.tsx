@@ -10,7 +10,7 @@ const CODE_LABEL: Record<ScreeningCode, string> = {
 }
 
 const CODE_SWATCH: Record<ScreeningCode, string> = {
-  match: 'bg-apricot',
+  match: 'bg-copper',
   weak_fit: 'bg-ink-faint',
   description_mismatch: 'bg-ink-soft',
   out_of_range: 'bg-ink',

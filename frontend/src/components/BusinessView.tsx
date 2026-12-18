@@ -8,7 +8,7 @@ interface Props {
 }
 
 const LISTING_STATUS: Record<string, { label: string; swatch: string }> = {
-  listed: { label: 'Open', swatch: 'bg-apricot' },
+  listed: { label: 'Open', swatch: 'bg-copper' },
   matched: { label: 'Promised', swatch: 'bg-ink' },
   claimed: { label: 'Delivered', swatch: 'bg-oxide' },
   archived: { label: 'Archived', swatch: 'bg-rule' },

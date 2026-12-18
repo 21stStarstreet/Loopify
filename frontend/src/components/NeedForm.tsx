@@ -166,7 +166,7 @@ export default function NeedForm({ businesses, onBusinessCreated }: Props) {
             </p>
           )}
 
-          <button type="submit" disabled={submitting || !businessId} className="btn-apricot">
+          <button type="submit" disabled={submitting || !businessId} className="btn-copper">
             {submitting ? 'Posting and matching' : 'Post need and find suppliers'}
           </button>
           {!businessId && <p className="text-sm text-ink-faint">Choose or add your business first.</p>}

@@ -50,7 +50,7 @@ function App() {
                 aria-current={tab === t.id ? 'page' : undefined}
                 className={`border-b-[3px] pb-2 pt-1 text-[15px] font-semibold transition-colors ${
                   tab === t.id
-                    ? 'border-apricot text-ink'
+                    ? 'border-copper text-ink'
                     : 'border-transparent text-ink-faint hover:text-ink'
                 }`}
               >

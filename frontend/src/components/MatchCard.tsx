@@ -11,16 +11,16 @@ export const STATUS_LABEL: Record<MatchStatus, string> = {
 }
 
 export const STATUS_SWATCH: Record<MatchStatus, string> = {
-  proposed: 'bg-apricot',
+  proposed: 'bg-copper',
   accepted: 'bg-ink',
   completed: 'bg-oxide',
   declined: 'bg-rule',
 }
 
-// The route line carries the status: dashed apricot while it is only a
+// The route line carries the status: dashed copper while it is only a
 // proposal, solid ink once both sides commit, oxide once material has moved.
 const ROUTE_STYLE: Record<MatchStatus, string> = {
-  proposed: 'border-dashed border-apricot',
+  proposed: 'border-dashed border-copper',
   accepted: 'border-solid border-ink',
   completed: 'border-solid border-oxide',
   declined: 'border-dotted border-rule',
@@ -116,7 +116,7 @@ export default function MatchCard({ match, onStatusChange }: Props) {
         </p>
       )}
       {match.quality_note && (
-        <p className="mx-5 mb-3 border-l-[3px] border-apricot-deep bg-apricot-wash px-3 py-2 text-[13px] text-ink">
+        <p className="mx-5 mb-3 border-l-[3px] border-copper-deep bg-copper-wash px-3 py-2 text-[13px] text-ink">
           Ranked down. {match.quality_note}.
         </p>
       )}
@@ -183,7 +183,7 @@ export default function MatchCard({ match, onStatusChange }: Props) {
         <ul className="space-y-1.5 border-t border-rule-soft bg-concrete/40 px-5 py-3 text-sm text-ink">
           {match.reasons.map((r) => (
             <li key={r} className="flex gap-2.5">
-              <span className="mt-[7px] h-1.5 w-1.5 shrink-0 bg-apricot" aria-hidden="true" />
+              <span className="mt-[7px] h-1.5 w-1.5 shrink-0 bg-copper" aria-hidden="true" />
               <span>{r}</span>
             </li>
           ))}

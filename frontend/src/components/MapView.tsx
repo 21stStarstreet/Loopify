@@ -9,16 +9,16 @@ interface Props {
 }
 
 const LINE_COLOR: Record<MatchStatus, string> = {
-  proposed: '#e8912d',
+  proposed: '#d2693c',
   accepted: '#1e3442',
-  completed: '#2e7a68',
+  completed: '#2e7d5b',
   declined: '#c4c8c1',
 }
 
 type Role = 'supplier' | 'consumer' | 'both' | 'idle'
 
 const ROLE_STYLE: Record<Role, { fill: string; stroke: string }> = {
-  supplier: { fill: '#e8912d', stroke: '#1e3442' },
+  supplier: { fill: '#d2693c', stroke: '#1e3442' },
   consumer: { fill: '#fafaf7', stroke: '#1e3442' },
   both: { fill: '#1e3442', stroke: '#1e3442' },
   idle: { fill: '#c4c8c1', stroke: '#7d8a91' },
