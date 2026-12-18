@@ -24,6 +24,8 @@ def create_material(payload: schemas.MaterialCreate, db: Session = Depends(get_d
 def list_materials(
     status: models.ListingStatus | None = None,
     category: models.MaterialCategory | None = None,
+    business_id: int | None = None,
+    q: str | None = None,
     db: Session = Depends(get_db),
 ):
     query = db.query(models.Material)
@@ -31,6 +33,13 @@ def list_materials(
         query = query.filter(models.Material.status == status)
     if category is not None:
         query = query.filter(models.Material.category == category)
+    if business_id is not None:
+        query = query.filter(models.Material.business_id == business_id)
+    if q:
+        like = f"%{q}%"
+        query = query.filter(
+            (models.Material.description.ilike(like)) | (models.Material.subcategory.ilike(like))
+        )
     return query.order_by(models.Material.id).all()
 
 
