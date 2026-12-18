@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { api, type Business } from '../api'
+import LocationPicker, { type PickedLocation } from './LocationPicker'
 
 interface Props {
   businesses: Business[]
@@ -11,20 +12,20 @@ interface Props {
 const emptyForm = {
   name: '',
   sector: '',
-  city: '',
+  city: 'Malatya',
   region: '',
-  latitude: '',
-  longitude: '',
   contact_email: '',
 }
 
 export default function BusinessPicker({ businesses, value, onChange, onCreated }: Props) {
   const [creating, setCreating] = useState(false)
   const [form, setForm] = useState(emptyForm)
+  const [location, setLocation] = useState<PickedLocation | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   async function handleCreate() {
+    if (!location) return
     setSubmitting(true)
     setError(null)
     try {
@@ -33,16 +34,17 @@ export default function BusinessPicker({ businesses, value, onChange, onCreated 
         sector: form.sector,
         city: form.city,
         region: form.region || null,
-        latitude: parseFloat(form.latitude),
-        longitude: parseFloat(form.longitude),
+        latitude: location.latitude,
+        longitude: location.longitude,
         contact_email: form.contact_email || null,
       })
       onCreated(business)
       onChange(business.id)
       setForm(emptyForm)
+      setLocation(null)
       setCreating(false)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create business')
+      setError(`The business was not saved (${err instanceof Error ? err.message : 'unknown error'}).`)
     } finally {
       setSubmitting(false)
     }
@@ -77,17 +79,25 @@ export default function BusinessPicker({ businesses, value, onChange, onCreated 
           {field('sector', 'What the business does', { required: true, wide: true, placeholder: 'Sawmill, foundry, bakery' })}
           {field('city', 'City', { required: true })}
           {field('region', 'District')}
-          {field('latitude', 'Latitude', { type: 'number', required: true, placeholder: '38.35' })}
-          {field('longitude', 'Longitude', { type: 'number', required: true, placeholder: '38.31' })}
+          <div className="sm:col-span-2">
+            <span className="label">Location</span>
+            <LocationPicker
+              value={location}
+              onChange={(loc, district) => {
+                setLocation(loc)
+                if (district) setForm((f) => ({ ...f, region: district, city: 'Malatya' }))
+              }}
+            />
+          </div>
           {field('contact_email', 'Contact email', { type: 'email', wide: true })}
         </div>
         {error && <p className="mt-3 text-sm text-signal">{error}</p>}
         <div className="mt-4 flex gap-3">
           <button
             type="button"
-            disabled={submitting || !form.name || !form.sector || !form.city || !form.latitude || !form.longitude}
+            disabled={submitting || !form.name || !form.sector || !form.city || !location}
             onClick={handleCreate}
-            className="btn-primary"
+            className="btn-copper"
           >
             {submitting ? 'Saving business' : 'Save business'}
           </button>
