@@ -1,6 +1,6 @@
-# Loopify — backend
+# Loopify backend
 
-FastAPI + SQLAlchemy + SQLite. Python 3.11+.
+FastAPI, SQLAlchemy, SQLite. Python 3.10+.
 
 ## Running locally
 
@@ -9,34 +9,42 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 
-# optional: load the regional demo scenario (Malatya, Turkey)
-python -m app.seed_data
-
-uvicorn app.main:app --reload --port 8000
+python -m app.seed_data          # load the Malatya demo scenario
+uvicorn app.main:app --reload    # API docs at http://localhost:8000/docs
 ```
 
-API docs (Swagger UI) are then available at `http://localhost:8000/docs`.
+The first run downloads the multilingual embedding model in the background.
+Until it is ready the API serves scores from the TF-IDF backend;
+`GET /health` shows which backend is active. `python -m app.seed_data` waits
+for the model so the demo data is scored with embeddings when possible.
 
-## Architecture
+Environment variables:
 
-- `app/models.py` — SQLAlchemy ORM models: `Business`, `Material` (supply),
-  `MaterialNeed` (demand), `Match`
-- `app/taxonomy.py` — the rule-based category compatibility map that gates
-  which (material, need) pairs are even considered
-- `app/matching.py` — the hybrid matching engine: rule filtering, semantic
-  similarity (sentence-transformers, with an automatic TF-IDF fallback if the
-  model can't be downloaded), proximity, and quantity fit, combined into one
-  ranked score
-- `app/impact.py` — distance, transport cost, disposal cost avoided, and net
-  CO2e saved, all with documented assumptions
-- `app/routers/` — the REST API (businesses, materials, needs, matches)
-- `app/seed_data.py` — a realistic regional demo scenario with three
-  industrial-symbiosis pairs (wood, metal, textile)
+- `LOOPIFY_DISABLE_EMBEDDINGS=1` runs fully offline on the TF-IDF backend.
+- `LOOPIFY_DATABASE_URL` points at another database (default
+  `sqlite:///./loopify.db`).
 
-## Notes on the matching engine
+If you pull a version with schema changes, re-run `python -m app.seed_data`
+to recreate the database.
 
-`semantic_similarity()` loads `all-MiniLM-L6-v2` (sentence-transformers) on
-first use. If it can't be downloaded (no network access to Hugging Face at
-that moment), it falls back to a TF-IDF-based cosine similarity automatically
-— logged once, not retried per request — so the rest of the platform keeps
-working end to end rather than failing on a single external dependency.
+## Key endpoints
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/needs/{id}/find-matches` | rank materials for a need |
+| POST | `/materials/{id}/find-matches` | rank open needs for a material |
+| GET | `/needs/{id}/screening` | every listing checked against a need, with verdicts |
+| PATCH | `/matches/{id}/status` | proposed, accepted, completed, declined |
+| GET | `/matches/summary/impact` | potential, committed and realized impact |
+| GET | `/matches/summary/methodology` | factors, sources, success metrics, limitations |
+| GET | `/materials/?category=&q=&business_id=` | browse and search supply |
+
+## Tests and benchmark
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+python -m app.evaluate
+```
+
+See the root README for how matching and impact accounting work.
