@@ -104,3 +104,25 @@ class MatchDetail(MatchOut):
     need: MaterialNeedOut
     supplier: BusinessOut
     consumer: BusinessOut
+    reasons: list[str] = []
+
+
+class ScreeningEntry(BaseModel):
+    """One listed material's verdict against a need, proposed or ruled out."""
+
+    material: MaterialOut
+    supplier: BusinessOut
+    accepted: bool
+    code: str
+    reason: str
+    distance_km: Optional[float] = None
+    final_score: Optional[float] = None
+    semantic_score: Optional[float] = None
+
+
+class ScreeningReport(BaseModel):
+    need_id: int
+    screened: int
+    proposed: int
+    ruled_out: dict[str, int]
+    entries: list[ScreeningEntry]

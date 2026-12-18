@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from app import models, schemas
 from app.allocation import allocate_one_to_one, totals
 from app.database import get_db
+from app.explain import explain_match
 
 router = APIRouter(prefix="/matches", tags=["matches"])
 
@@ -31,6 +32,7 @@ def _to_detail(match: models.Match) -> schemas.MatchDetail:
         need=match.need,
         supplier=match.material.business,
         consumer=match.need.business,
+        reasons=explain_match(match),
     )
 
 
