@@ -73,3 +73,18 @@ def test_screening_covers_every_other_listed_material(db):
     codes = {e.code for e in evaluations}
     assert "match" in codes and "incompatible_category" in codes
     assert all(e.material.business_id != need.business_id for e in evaluations)
+
+
+def test_mixed_colours_are_not_contamination():
+    need = "minder dolgusu için temiz, kuru pamuklu kumaş artığı. renk karışık olabilir."
+    assert purity_check(need, "pamuklu kumaş parçaları, renk karışık, temiz ve kuru") == (1.0, None)
+
+
+def test_signal_the_buyer_accepts_is_not_penalised():
+    # The buyer says paint is fine, so a painted listing isn't ranked down.
+    assert purity_check("temiz metal hurda, boyalı olabilir", "boyalı sac kesim artığı") == (1.0, None)
+
+
+def test_not_mixed_in_the_need_still_penalises_mixed_listings():
+    multiplier, _ = purity_check("karışık olmayan çelik hurdası", "karışık hurda")
+    assert multiplier == PURITY_PENALTY
