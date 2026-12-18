@@ -6,6 +6,7 @@ import NeedForm from './components/NeedForm'
 import MaterialsBrowser from './components/MaterialsBrowser'
 import BusinessView from './components/BusinessView'
 import MapView from './components/MapView'
+import Logo from './components/Logo'
 
 type Tab = 'dashboard' | 'map' | 'browse' | 'material' | 'need' | 'business'
 
@@ -35,8 +36,8 @@ function App() {
       <header className="bg-ink text-paper">
         <div className="mx-auto max-w-5xl px-4 sm:px-6">
           <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 pt-5">
-            <h1 className="font-display text-[34px] font-bold leading-none tracking-tight text-copper-wash">
-              L<span className="text-copper">oo</span>pify
+            <h1 className="leading-none">
+              <Logo className="h-10 w-auto text-copper-wash" />
             </h1>
             <p className="text-sm text-copper-light">
               Surplus from one workshop, raw material for the next. Malatya region.
