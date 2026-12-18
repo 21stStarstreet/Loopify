@@ -85,3 +85,12 @@ html {
 @utility panel {
   @apply border border-rule bg-paper;
 }
+
+/* Map: grey the basemap so only Loopify's own marks are in color. */
+.loopify-map .leaflet-tile-pane {
+  filter: grayscale(1) contrast(0.85) brightness(1.08);
+}
+.loopify-map {
+  background: var(--color-concrete);
+  font-family: var(--font-sans);
+}

@@ -39,7 +39,7 @@ const ROLE_LABEL: Record<Role, string> = {
 export default function MapView({ businesses }: Props) {
   const [matches, setMatches] = useState<MatchDetail[]>([])
   const [error, setError] = useState<string | null>(null)
-  const [showProposed, setShowProposed] = useState(true)
+  const [showAllCandidates, setShowAllCandidates] = useState(false)
 
   useEffect(() => {
     api
@@ -48,37 +48,52 @@ export default function MapView({ businesses }: Props) {
       .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load matches'))
   }, [])
 
-  const roles = useMemo(() => {
-    const r = new Map<number, Role>()
+
+  // By default draw every committed exchange plus only the best proposal per
+  // need; drawing every candidate turns the map into a tangle.
+  const bestProposalPerNeed = useMemo(() => {
+    const best = new Map<number, MatchDetail>()
     for (const m of matches) {
-      if (m.status === 'declined') continue
-      const s = r.get(m.supplier.id)
-      r.set(m.supplier.id, s === 'consumer' || s === 'both' ? 'both' : 'supplier')
-      const c = r.get(m.consumer.id)
-      r.set(m.consumer.id, c === 'supplier' || c === 'both' ? 'both' : 'consumer')
+      if (m.status !== 'proposed') continue
+      const current = best.get(m.need_id)
+      if (!current || m.final_score > current.final_score) best.set(m.need_id, m)
     }
-    return r
+    return new Set([...best.values()].map((m) => m.id))
   }, [matches])
 
-  const visible = matches.filter(
-    (m) => m.status !== 'declined' && (showProposed || m.status !== 'proposed'),
+  const committedNeeds = new Set(
+    matches.filter((m) => m.status === 'accepted' || m.status === 'completed').map((m) => m.need_id),
   )
+
+  const visible = matches.filter((m) => {
+    if (m.status === 'declined') return false
+    if (m.status !== 'proposed') return true
+    if (showAllCandidates) return true
+    return bestProposalPerNeed.has(m.id) && !committedNeeds.has(m.need_id)
+  })
+
+  // Roles follow what is drawn, so a marker's color always matches its lines.
+  const roles = new Map<number, Role>()
+  for (const m of visible) {
+    const s = roles.get(m.supplier.id)
+    roles.set(m.supplier.id, s === 'consumer' || s === 'both' ? 'both' : 'supplier')
+    const c = roles.get(m.consumer.id)
+    roles.set(m.consumer.id, c === 'supplier' || c === 'both' ? 'both' : 'consumer')
+  }
 
   if (businesses.length === 0) {
     return <p className="text-ink-soft">No businesses yet. Add one from List material or Post a need.</p>
   }
 
-  const center: [number, number] = [
-    businesses.reduce((s, b) => s + b.latitude, 0) / businesses.length,
-    businesses.reduce((s, b) => s + b.longitude, 0) / businesses.length,
-  ]
+  const bounds: [number, number][] = businesses.map((b) => [b.latitude, b.longitude])
 
   return (
     <div className="space-y-5">
       <div className="max-w-2xl">
         <h2 className="h-section">Where material moves</h2>
         <p className="mt-1 text-ink-soft">
-          Every business on Loopify and every exchange between them. Line weight grows with the tonnes moved.
+          Agreed and delivered exchanges, plus the best proposal for each open need. Line weight grows with the
+          tonnes moved.
         </p>
       </div>
       {error && <p className="text-signal">The exchanges could not be loaded ({error}).</p>}
@@ -94,7 +109,7 @@ export default function MapView({ businesses }: Props) {
         ))}
         <span className="inline-flex items-center gap-1.5">
           <span className="inline-block w-6 border-t-2 border-dashed" style={{ borderColor: LINE_COLOR.proposed }} />
-          Proposed
+          Best proposal
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="inline-block w-6 border-t-2" style={{ borderColor: LINE_COLOR.accepted }} />
@@ -108,19 +123,20 @@ export default function MapView({ businesses }: Props) {
           <input
             type="checkbox"
             className="h-4 w-4 accent-[#1e3442]"
-            checked={showProposed}
-            onChange={(e) => setShowProposed(e.target.checked)}
+            checked={showAllCandidates}
+            onChange={(e) => setShowAllCandidates(e.target.checked)}
           />
-          Show proposals
+          Show every candidate
         </label>
       </div>
 
       <div className="h-[560px] overflow-hidden border border-rule">
-        <MapContainer center={center} zoom={10} scrollWheelZoom className="h-full w-full">
-          {/* A muted basemap so the exchange lines carry the color. */}
+        <MapContainer bounds={bounds} boundsOptions={{ padding: [30, 30] }} scrollWheelZoom className="loopify-map h-full w-full">
+          {/* Standard OSM tiles, desaturated in CSS (.loopify-map) so the
+              exchange lines carry the only color on the map. */}
           <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
-            url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
 
           {visible.map((m) => (
