@@ -6,10 +6,10 @@ interface Props {
 }
 
 const CONDITION_LABEL: Record<string, string> = {
-  offcut: 'Offcut',
-  scrap: 'Scrap',
-  surplus_new: 'Surplus / new',
-  used_functional: 'Used, functional',
+  offcut: 'Clean offcut',
+  scrap: 'Process scrap',
+  surplus_new: 'Unused surplus',
+  used_functional: 'Used, still sound',
 }
 
 export default function MaterialsBrowser({ businesses }: Props) {
@@ -26,74 +26,96 @@ export default function MaterialsBrowser({ businesses }: Props) {
       api
         .listMaterials({ status: 'listed', category: category || undefined, q: search || undefined })
         .then(setMaterials)
-        .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load materials'))
+        .catch((err) => setError(err instanceof Error ? err.message : 'unknown error'))
         .finally(() => setLoading(false))
     }, 250) // debounce free-text search so every keystroke doesn't fire a request
     return () => clearTimeout(handle)
   }, [category, search])
 
-  function businessFor(id: number) {
-    return businesses.find((b) => b.id === id)
-  }
+  const byId = new Map(businesses.map((b) => [b.id, b]))
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap gap-3">
-        <select
-          className="input"
-          value={category}
-          onChange={(e) => setCategory(e.target.value as MaterialCategory | '')}
-        >
-          <option value="">All categories</option>
-          {MATERIAL_CATEGORIES.map((c) => (
-            <option key={c.value} value={c.value}>
-              {c.label}
-            </option>
-          ))}
-        </select>
-        <input
-          className="input flex-1 min-w-[200px]"
-          placeholder="Search description or subcategory..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+    <div className="space-y-6">
+      <div className="max-w-2xl">
+        <h2 className="h-section">Available materials</h2>
+        <p className="mt-1 text-ink-soft">Surplus that businesses in the region have listed and not yet promised to anyone.</p>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-[14rem_1fr]">
+        <div>
+          <label className="label" htmlFor="browse-category">
+            Material type
+          </label>
+          <select
+            id="browse-category"
+            className="input"
+            value={category}
+            onChange={(e) => setCategory(e.target.value as MaterialCategory | '')}
+          >
+            <option value="">All types</option>
+            {MATERIAL_CATEGORIES.map((c) => (
+              <option key={c.value} value={c.value}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="label" htmlFor="browse-search">
+            Search descriptions
+          </label>
+          <input
+            id="browse-search"
+            className="input"
+            placeholder="For example: meşe, çelik, karton"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
       </div>
 
       {error && (
-        <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>
+        <p className="border-l-[3px] border-signal bg-signal-wash px-3 py-2 text-ink">
+          Materials could not be loaded ({error}).
+        </p>
       )}
 
       {loading ? (
-        <p className="text-sm text-slate-500">Loading...</p>
+        <p className="text-ink-soft">Loading listings.</p>
       ) : materials.length === 0 ? (
-        <p className="text-sm text-slate-500">
-          No listed materials match this filter yet. Try a different category or clear the search.
-        </p>
+        <p className="text-ink-soft">No listed material matches this search. Try another type or clear the search.</p>
       ) : (
-        <div className="space-y-2">
-          {materials.map((m) => {
-            const business = businessFor(m.business_id)
-            return (
-              <div key={m.id} className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900">
-                      {business ? `${business.name} — ${business.city}` : `Business #${m.business_id}`}
+        <div className="panel">
+          <p className="border-b border-rule px-5 py-2.5 text-sm text-ink-soft">
+            {materials.length} {materials.length === 1 ? 'listing' : 'listings'}
+          </p>
+          <ul>
+            {materials.map((m) => {
+              const b = byId.get(m.business_id)
+              return (
+                <li
+                  key={m.id}
+                  className="grid gap-x-6 gap-y-1 border-b border-rule-soft px-5 py-4 last:border-b-0 sm:grid-cols-[1fr_auto]"
+                >
+                  <div className="min-w-0">
+                    <p className="text-[17px] font-semibold capitalize text-ink">
+                      {m.subcategory ?? m.category.replace('_', ' ')}
                     </p>
-                    <p className="mt-0.5 text-xs text-slate-500">
-                      {[m.category.replace('_', ' '), m.subcategory, CONDITION_LABEL[m.condition]]
-                        .filter(Boolean)
-                        .join(' · ')}
+                    <p className="text-sm text-ink-soft">
+                      {b ? `${b.name}, ${b.region ?? b.city}` : `Business ${m.business_id}`}
                     </p>
+                    <p className="mt-2 max-w-prose text-[15px] leading-relaxed text-ink">{m.description}</p>
                   </div>
-                  <div className="shrink-0 text-right text-sm font-medium text-slate-700">
-                    {m.quantity_value} {m.quantity_unit}
+                  <div className="sm:text-right">
+                    <p className="font-display text-2xl font-bold leading-none text-ink">
+                      {m.quantity_value} {m.quantity_unit}
+                    </p>
+                    <p className="mt-1 text-sm text-ink-soft">{CONDITION_LABEL[m.condition]}</p>
                   </div>
-                </div>
-                <p className="mt-2 text-sm text-slate-600">{m.description}</p>
-              </div>
-            )
-          })}
+                </li>
+              )
+            })}
+          </ul>
         </div>
       )}
     </div>

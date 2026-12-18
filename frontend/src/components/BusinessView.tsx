@@ -7,27 +7,25 @@ interface Props {
   businesses: Business[]
 }
 
-const LISTING_STATUS_STYLE: Record<string, string> = {
-  listed: 'bg-emerald-100 text-emerald-700',
-  matched: 'bg-sky-100 text-sky-700',
-  claimed: 'bg-slate-200 text-slate-700',
-  archived: 'bg-slate-100 text-slate-500',
+const LISTING_STATUS: Record<string, { label: string; swatch: string }> = {
+  listed: { label: 'Open', swatch: 'bg-apricot' },
+  matched: { label: 'Promised', swatch: 'bg-ink' },
+  claimed: { label: 'Delivered', swatch: 'bg-oxide' },
+  archived: { label: 'Archived', swatch: 'bg-rule' },
 }
 
-function ListingRow({ label, status, meta }: { label: string; status: string; meta: string }) {
+function Status({ status }: { status: string }) {
+  const s = LISTING_STATUS[status] ?? { label: status, swatch: 'bg-rule' }
   return (
-    <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-4 py-2.5">
-      <div>
-        <p className="text-sm font-medium text-slate-800">{label}</p>
-        <p className="text-xs text-slate-500">{meta}</p>
-      </div>
-      <span
-        className={`rounded-full px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide ${LISTING_STATUS_STYLE[status] ?? 'bg-slate-100 text-slate-600'}`}
-      >
-        {status}
-      </span>
-    </div>
+    <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-medium text-ink">
+      <span className={`inline-block h-2.5 w-2.5 ${s.swatch}`} />
+      {s.label}
+    </span>
   )
+}
+
+function title(category: string, subcategory?: string | null) {
+  return subcategory ?? category.replace('_', ' ')
 }
 
 export default function BusinessView({ businesses }: Props) {
@@ -55,13 +53,10 @@ export default function BusinessView({ businesses }: Props) {
       .then(([mats, nds, allMatches]) => {
         setMaterials(mats)
         setNeeds(nds)
-        // A match involves this business if it supplied the material or
-        // posted the need — either side should be able to act on it.
-        setMatches(
-          allMatches.filter((m) => m.supplier.id === businessId || m.consumer.id === businessId),
-        )
+        // Either side of an exchange can act on it.
+        setMatches(allMatches.filter((m) => m.supplier.id === businessId || m.consumer.id === businessId))
       })
-      .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load business data'))
+      .catch((err) => setError(err instanceof Error ? err.message : 'unknown error'))
       .finally(() => setLoading(false))
   }, [businessId])
 
@@ -69,86 +64,111 @@ export default function BusinessView({ businesses }: Props) {
     setMatches((prev) => prev.map((m) => (m.id === updated.id ? updated : m)))
   }
 
+  const business = businesses.find((b) => b.id === businessId)
+
   return (
-    <div className="space-y-6">
-      <div>
-        <label className="label">View listings and matches for</label>
-        <select
-          className="input w-full max-w-sm"
-          value={businessId}
-          onChange={(e) => setBusinessId(e.target.value ? Number(e.target.value) : '')}
-        >
-          <option value="">Select a business...</option>
-          {businesses.map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.name} — {b.city}
-            </option>
-          ))}
-        </select>
+    <div className="space-y-10">
+      <div className="grid gap-4 sm:grid-cols-[1fr_20rem] sm:items-end">
+        <div>
+          <h2 className="h-section">{business ? business.name : 'My business'}</h2>
+          <p className="mt-1 text-ink-soft">
+            {business
+              ? `${business.sector.replace(/_/g, ' ')}, ${business.region ?? business.city}`
+              : 'Choose a business to see its listings and the exchanges it is part of.'}
+          </p>
+        </div>
+        <div>
+          <label className="label" htmlFor="bv-business">
+            Business
+          </label>
+          <select
+            id="bv-business"
+            className="input"
+            value={businessId}
+            onChange={(e) => setBusinessId(e.target.value ? Number(e.target.value) : '')}
+          >
+            <option value="">Choose a business</option>
+            {businesses.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}, {b.region ?? b.city}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
-      {!businessId ? (
-        <p className="text-sm text-slate-500">
-          Pick a business above to see what it has listed and the matches it's involved in.
+      {!businessId ? null : error ? (
+        <p className="border-l-[3px] border-signal bg-signal-wash px-3 py-2 text-ink">
+          This business could not be loaded ({error}).
         </p>
-      ) : error ? (
-        <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>
       ) : loading ? (
-        <p className="text-sm text-slate-500">Loading...</p>
+        <p className="text-ink-soft">Loading listings.</p>
       ) : (
         <>
-          <div>
-            <h2 className="mb-2 text-sm font-semibold text-slate-700">Materials offered ({materials.length})</h2>
-            {materials.length === 0 ? (
-              <p className="text-sm text-slate-500">No materials listed yet.</p>
-            ) : (
-              <div className="space-y-2">
-                {materials.map((m) => (
-                  <ListingRow
-                    key={m.id}
-                    label={`${m.category.replace('_', ' ')}${m.subcategory ? ` · ${m.subcategory}` : ''}`}
-                    status={m.status}
-                    meta={`${m.quantity_value} ${m.quantity_unit}`}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div>
-            <h2 className="mb-2 text-sm font-semibold text-slate-700">Needs posted ({needs.length})</h2>
-            {needs.length === 0 ? (
-              <p className="text-sm text-slate-500">No needs posted yet.</p>
-            ) : (
-              <div className="space-y-2">
-                {needs.map((n) => (
-                  <div key={n.id} className="space-y-1.5">
-                    <ListingRow
-                      label={`${n.category.replace('_', ' ')}${n.subcategory ? ` · ${n.subcategory}` : ''}`}
-                      status={n.status}
-                      meta={`${n.quantity_value} ${n.quantity_unit} · within ${n.max_distance_km} km`}
-                    />
-                    {n.status === 'listed' && <ScreeningPanel needId={n.id} />}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div>
-            <h2 className="mb-2 text-sm font-semibold text-slate-700">Matches involving this business ({matches.length})</h2>
-            {matches.length === 0 ? (
-              <p className="text-sm text-slate-500">No matches yet for this business's listings.</p>
-            ) : (
-              <div className="space-y-3">
-                {matches
-                  .sort((a, b) => b.final_score - a.final_score)
-                  .map((m) => (
-                    <MatchCard key={m.id} match={m} onStatusChange={handleStatusChange} />
+          <div className="grid gap-8 lg:grid-cols-2">
+            <section>
+              <h3 className="border-b border-rule pb-2 font-display text-xl font-semibold text-ink">
+                Offering ({materials.length})
+              </h3>
+              {materials.length === 0 ? (
+                <p className="pt-3 text-ink-soft">Nothing listed. Use List material to offer surplus.</p>
+              ) : (
+                <ul>
+                  {materials.map((m) => (
+                    <li key={m.id} className="flex items-start justify-between gap-4 border-b border-rule-soft py-3">
+                      <div className="min-w-0">
+                        <p className="font-semibold capitalize text-ink">{title(m.category, m.subcategory)}</p>
+                        <p className="text-sm text-ink-soft">
+                          {m.quantity_value} {m.quantity_unit}
+                        </p>
+                      </div>
+                      <Status status={m.status} />
+                    </li>
                   ))}
-              </div>
-            )}
+                </ul>
+              )}
+            </section>
+
+            <section>
+              <h3 className="border-b border-rule pb-2 font-display text-xl font-semibold text-ink">
+                Looking for ({needs.length})
+              </h3>
+              {needs.length === 0 ? (
+                <p className="pt-3 text-ink-soft">No needs posted. Use Post a need to find local inputs.</p>
+              ) : (
+                <ul>
+                  {needs.map((n) => (
+                    <li key={n.id} className="space-y-2 border-b border-rule-soft py-3">
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="min-w-0">
+                          <p className="font-semibold capitalize text-ink">{title(n.category, n.subcategory)}</p>
+                          <p className="text-sm text-ink-soft">
+                            {n.quantity_value} {n.quantity_unit}, from up to {n.max_distance_km} km away
+                          </p>
+                        </div>
+                        <Status status={n.status} />
+                      </div>
+                      {n.status === 'listed' && <ScreeningPanel needId={n.id} />}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
           </div>
+
+          <section className="space-y-4">
+            <h3 className="border-b border-rule pb-2 font-display text-xl font-semibold text-ink">
+              Exchanges involving {business?.name ?? 'this business'} ({matches.length})
+            </h3>
+            {matches.length === 0 ? (
+              <p className="text-ink-soft">No exchanges yet.</p>
+            ) : (
+              matches
+                .slice()
+                .sort((a, b) => b.final_score - a.final_score)
+                .map((m) => <MatchCard key={m.id} match={m} onStatusChange={handleStatusChange} />)
+            )}
+          </section>
         </>
       )}
     </div>
