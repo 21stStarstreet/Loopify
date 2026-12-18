@@ -80,3 +80,16 @@ def test_supply_side_endpoint(client):
 def test_materials_search(client):
     results = client.get("/materials/", params={"q": "çelik"}).json()
     assert results and all("çelik" in (r["description"] + (r["subcategory"] or "")).lower() for r in results)
+
+
+def test_a_need_cannot_be_filled_twice(client):
+    # Two proposals for the same need: once one is accepted, the other can't be.
+    matches = client.get("/matches/").json()
+    by_need = {}
+    for m in matches:
+        if m["status"] == "proposed" and m["need"]["status"] == "listed":
+            by_need.setdefault(m["need_id"], []).append(m["id"])
+    need_id, ids = next((n, i) for n, i in by_need.items() if len(i) >= 2)
+    assert client.patch(f"/matches/{ids[0]}/status", json={"status": "accepted"}).status_code == 200
+    second = client.patch(f"/matches/{ids[1]}/status", json={"status": "accepted"})
+    assert second.status_code == 409
