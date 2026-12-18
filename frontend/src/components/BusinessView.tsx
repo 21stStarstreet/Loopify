@@ -117,7 +117,7 @@ export default function BusinessView({ businesses }: Props) {
                   {materials.map((m) => (
                     <li key={m.id} className="flex items-start justify-between gap-4 border-b border-rule-soft py-3">
                       <div className="min-w-0">
-                        <p className="font-semibold capitalize text-ink">{title(m.category, m.subcategory)}</p>
+                        <p className="font-semibold first-letter:uppercase text-ink">{title(m.category, m.subcategory)}</p>
                         <p className="text-sm text-ink-soft">
                           {m.quantity_value} {m.quantity_unit}
                         </p>
@@ -141,7 +141,7 @@ export default function BusinessView({ businesses }: Props) {
                     <li key={n.id} className="space-y-2 border-b border-rule-soft py-3">
                       <div className="flex items-start justify-between gap-4">
                         <div className="min-w-0">
-                          <p className="font-semibold capitalize text-ink">{title(n.category, n.subcategory)}</p>
+                          <p className="font-semibold first-letter:uppercase text-ink">{title(n.category, n.subcategory)}</p>
                           <p className="text-sm text-ink-soft">
                             {n.quantity_value} {n.quantity_unit}, from up to {n.max_distance_km} km away
                           </p>

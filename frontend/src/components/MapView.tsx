@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { CircleMarker, MapContainer, Polyline, Popup, TileLayer, Tooltip } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
 import { api, type Business, type MatchDetail, type MatchStatus } from '../api'
+import { fmt } from '../format'
 
 interface Props {
   businesses: Business[]
@@ -142,7 +143,7 @@ export default function MapView({ businesses }: Props) {
                   <br />
                   {m.material.subcategory ?? m.material.category}, {m.tons_diverted} t over {m.distance_km} km
                   <br />
-                  Fit {Math.round(m.final_score * 100)}, saves {Math.round(m.estimated_co2e_saved_kg).toLocaleString()} kg
+                  Fit {Math.round(m.final_score * 100)}, saves {fmt(m.estimated_co2e_saved_kg)} kg
                   CO2e
                 </div>
               </Tooltip>

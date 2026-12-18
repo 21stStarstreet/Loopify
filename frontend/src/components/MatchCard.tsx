@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { api, type MatchDetail, type MatchStatus } from '../api'
+import { fmt, money } from '../format'
 import ScoreBar from './ScoreBar'
 
 export const STATUS_LABEL: Record<MatchStatus, string> = {
@@ -26,7 +27,7 @@ const ROUTE_STYLE: Record<MatchStatus, string> = {
 }
 
 function formatTons(t: number) {
-  return `${t.toLocaleString(undefined, { maximumFractionDigits: 2 })} t`
+  return `${fmt(t, 2)} t`
 }
 
 interface Props {
@@ -65,28 +66,28 @@ export default function MatchCard({ match, onStatusChange }: Props) {
       {/* Route */}
       <div className="grid grid-cols-[1fr_auto] gap-x-6 px-5 pt-5">
         <div className="min-w-0">
-          <div className="grid grid-cols-[minmax(0,1fr)_minmax(72px,1.3fr)_minmax(0,1fr)] items-center gap-3">
+          <div className="grid grid-cols-[minmax(0,1fr)_minmax(64px,0.8fr)_minmax(0,1fr)] items-center gap-3">
             <div className="min-w-0">
-              <p className="truncate font-semibold text-ink">{match.supplier.name}</p>
-              <p className="truncate text-[13px] text-ink-faint">{match.supplier.region ?? match.supplier.city}</p>
+              <p className="font-semibold leading-snug text-ink [overflow-wrap:anywhere]">{match.supplier.name}</p>
+              <p className="text-[13px] text-ink-faint">{match.supplier.region ?? match.supplier.city}</p>
             </div>
             <div className="relative flex items-center py-5" aria-hidden="true">
               <span className="h-2 w-2 shrink-0 bg-ink" />
               <span className={`flex-1 border-t-2 ${ROUTE_STYLE[match.status]}`} />
               <span className="h-0 w-0 shrink-0 border-y-[5px] border-l-[7px] border-y-transparent border-l-ink" />
               <span className="absolute inset-x-0 top-0 text-center text-[13px] font-medium text-ink-soft">
-                {match.distance_km} km
+                {fmt(match.distance_km, 1)} km
               </span>
               <span className="absolute inset-x-0 bottom-0 text-center text-[13px] font-medium text-ink-soft">
                 {formatTons(match.tons_diverted)}
               </span>
             </div>
             <div className="min-w-0 text-right">
-              <p className="truncate font-semibold text-ink">{match.consumer.name}</p>
-              <p className="truncate text-[13px] text-ink-faint">{match.consumer.region ?? match.consumer.city}</p>
+              <p className="font-semibold leading-snug text-ink [overflow-wrap:anywhere]">{match.consumer.name}</p>
+              <p className="text-[13px] text-ink-faint">{match.consumer.region ?? match.consumer.city}</p>
             </div>
           </div>
-          <p className="mt-2 text-[15px] capitalize text-ink">{material}</p>
+          <p className="mt-2 text-[15px] first-letter:uppercase text-ink">{material}</p>
         </div>
 
         <div className="border-l border-rule-soft pl-5 text-right">
@@ -125,19 +126,19 @@ export default function MatchCard({ match, onStatusChange }: Props) {
         <div className="px-5 py-3">
           <dt className="text-[13px] text-ink-soft">Net CO2e saved</dt>
           <dd className="font-display text-xl font-semibold text-oxide">
-            {Math.round(match.estimated_co2e_saved_kg).toLocaleString()} kg
+            {fmt(match.estimated_co2e_saved_kg)} kg
           </dd>
         </div>
         <div className="border-l border-rule-soft px-5 py-3">
           <dt className="text-[13px] text-ink-soft">Disposal avoided</dt>
           <dd className="font-display text-xl font-semibold text-ink">
-            ${match.estimated_disposal_cost_avoided_usd.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+            {money(match.estimated_disposal_cost_avoided_usd)}
           </dd>
         </div>
         <div className="border-l border-rule-soft px-5 py-3">
           <dt className="text-[13px] text-ink-soft">Transport</dt>
           <dd className="font-display text-xl font-semibold text-ink">
-            ${match.estimated_transport_cost_usd.toFixed(2)}
+            {money(match.estimated_transport_cost_usd, 2)}
           </dd>
         </div>
       </dl>
@@ -147,20 +148,20 @@ export default function MatchCard({ match, onStatusChange }: Props) {
         <div className="flex flex-wrap items-center gap-3 border-t border-rule-soft px-5 py-3">
           {canAct && match.status === 'proposed' && (
             <>
-              <button type="button" disabled={updating} onClick={() => transition('accepted')} className="btn-primary">
+              <button type="button" disabled={updating} onClick={() => transition('accepted')} className="btn-primary px-3 py-1.5 text-sm">
                 Accept exchange
               </button>
-              <button type="button" disabled={updating} onClick={() => transition('declined')} className="btn-quiet">
+              <button type="button" disabled={updating} onClick={() => transition('declined')} className="btn-quiet px-3 py-1.5 text-sm">
                 Decline
               </button>
             </>
           )}
           {canAct && match.status === 'accepted' && (
             <>
-              <button type="button" disabled={updating} onClick={() => transition('completed')} className="btn-primary">
+              <button type="button" disabled={updating} onClick={() => transition('completed')} className="btn-primary px-3 py-1.5 text-sm">
                 Mark as delivered
               </button>
-              <button type="button" disabled={updating} onClick={() => transition('declined')} className="btn-quiet">
+              <button type="button" disabled={updating} onClick={() => transition('declined')} className="btn-quiet px-3 py-1.5 text-sm">
                 Cancel exchange
               </button>
             </>

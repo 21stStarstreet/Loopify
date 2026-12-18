@@ -66,7 +66,7 @@ export default function ScreeningPanel({ needId, refreshKey = 0 }: { needId: num
                 <tr key={e.material.id} className="border-b border-rule-soft align-top">
                   <td className="py-2 pr-3">
                     <span className="block font-medium text-ink">{e.supplier.name}</span>
-                    <span className="block capitalize text-ink-soft">
+                    <span className="block first-letter:uppercase text-ink-soft">
                       {e.material.subcategory ?? e.material.category.replace('_', ' ')}
                     </span>
                   </td>

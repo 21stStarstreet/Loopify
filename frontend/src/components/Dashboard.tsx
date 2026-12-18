@@ -2,10 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, type ImpactSummary, type ImpactTotals, type MatchDetail, type MatchStatus } from '../api'
 import MatchCard, { STATUS_LABEL, STATUS_SWATCH } from './MatchCard'
 import MethodologyPanel from './MethodologyPanel'
+import { fmt, money } from '../format'
 
-function fmt(n: number, digits = 0) {
-  return n.toLocaleString(undefined, { maximumFractionDigits: digits })
-}
 
 function Figure({ children }: { children: React.ReactNode }) {
   return <span className="font-display text-[1.35em] font-bold text-ink">{children}</span>
@@ -18,8 +16,8 @@ const LEDGER_ROWS: { key: 'potential' | 'committed' | 'realized'; label: string;
 ]
 
 function Ledger({ summary }: { summary: ImpactSummary }) {
-  const cell = 'px-4 py-3 text-right font-display text-xl font-semibold'
-  const head = 'px-4 pb-2 pt-3 text-right text-[13px] font-medium text-ink-soft'
+  const cell = 'whitespace-nowrap px-4 py-3 text-right font-display text-xl font-semibold'
+  const head = 'whitespace-nowrap px-4 pb-2 pt-3 text-right text-[13px] font-medium text-ink-soft'
   return (
     <div className="panel overflow-x-auto">
       <table className="w-full min-w-[640px] border-collapse">
@@ -45,8 +43,8 @@ function Ledger({ summary }: { summary: ImpactSummary }) {
                 <td className={`${cell} text-ink`}>{t.matches}</td>
                 <td className={`${cell} text-ink`}>{fmt(t.tons_diverted, 1)}</td>
                 <td className={`${cell} text-oxide`}>{fmt(t.co2e_saved_kg)} kg</td>
-                <td className={`${cell} text-ink`}>${fmt(t.disposal_cost_avoided_usd)}</td>
-                <td className={`${cell} text-ink-soft`}>${fmt(t.transport_cost_usd)}</td>
+                <td className={`${cell} text-ink`}>{money(t.disposal_cost_avoided_usd)}</td>
+                <td className={`${cell} text-ink-soft`}>{money(t.transport_cost_usd)}</td>
               </tr>
             )
           })}

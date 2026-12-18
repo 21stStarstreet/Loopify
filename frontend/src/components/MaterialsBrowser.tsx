@@ -98,7 +98,7 @@ export default function MaterialsBrowser({ businesses }: Props) {
                   className="grid gap-x-6 gap-y-1 border-b border-rule-soft px-5 py-4 last:border-b-0 sm:grid-cols-[1fr_auto]"
                 >
                   <div className="min-w-0">
-                    <p className="text-[17px] font-semibold capitalize text-ink">
+                    <p className="text-[17px] font-semibold first-letter:uppercase text-ink">
                       {m.subcategory ?? m.category.replace('_', ' ')}
                     </p>
                     <p className="text-sm text-ink-soft">

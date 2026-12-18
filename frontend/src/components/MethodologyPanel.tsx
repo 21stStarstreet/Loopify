@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, type ImpactMethodology } from '../api'
+import { fmt } from '../format'
 
 /** How the impact numbers are produced, shown next to the numbers themselves. */
 export default function MethodologyPanel() {
@@ -32,7 +33,7 @@ export default function MethodologyPanel() {
                 {Object.entries(data.avoided_emissions.factors_kg_co2e_per_ton).map(([cat, kg]) => (
                   <tr key={cat} className="border-b border-rule-soft">
                     <td className="py-1.5 pr-4 capitalize">{cat.replace('_', ' ')}</td>
-                    <td className="py-1.5 pr-4 text-right">{kg.toLocaleString()}</td>
+                    <td className="py-1.5 pr-4 text-right">{fmt(kg)}</td>
                     <td className="py-1.5 text-right">{data.disposal_cost.usd_per_ton[cat]}</td>
                   </tr>
                 ))}
