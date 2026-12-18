@@ -104,6 +104,7 @@ export interface MatchDetail extends Match {
   supplier: Business
   consumer: Business
   reasons: string[]
+  compliance_note: string | null
 }
 
 export type ScreeningCode =
@@ -140,8 +141,21 @@ export interface ImpactTotals {
   transport_cost_usd: number
 }
 
+export interface ImpactMethodology {
+  formula: string
+  transport: { emissions_kg_co2e_per_ton_km: number; cost_usd_per_ton_km: number; source: string }
+  avoided_emissions: { factors_kg_co2e_per_ton: Record<string, number>; source: string }
+  disposal_cost: { usd_per_ton: Record<string, number>; source: string }
+  unit_conversion: { tons_per_unit: Record<string, number>; note: string }
+  success_metrics: string[]
+  limitations: string[]
+}
+
 export interface ImpactSummary {
   candidate_matches: number
+  needs_posted: number
+  needs_filled: number
+  median_committed_distance_km: number | null
   potential: ImpactTotals
   committed: ImpactTotals
   realized: ImpactTotals
@@ -194,4 +208,5 @@ export const api = {
       body: JSON.stringify({ status }),
     }),
   impactSummary: () => request<ImpactSummary>('/matches/summary/impact'),
+  methodology: () => request<ImpactMethodology>('/matches/summary/methodology'),
 }

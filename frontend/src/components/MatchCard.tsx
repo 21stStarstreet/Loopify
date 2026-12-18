@@ -75,6 +75,12 @@ export default function MatchCard({ match, onStatusChange }: Props) {
         <ScoreBar label="Quantity fit" value={match.quantity_fit_score} colorClass="bg-emerald-500" />
       </div>
 
+      {match.compliance_note && (
+        <p className="mt-2 rounded-md bg-rose-50 px-2 py-1 text-xs text-rose-800">
+          <span className="font-semibold">Licensed handling required.</span> {match.compliance_note}
+        </p>
+      )}
+
       {match.quality_note && (
         <p className="mt-2 rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-800">{match.quality_note}</p>
       )}

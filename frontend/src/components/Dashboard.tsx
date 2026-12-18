@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, type ImpactSummary, type MatchDetail } from '../api'
 import MatchCard from './MatchCard'
+import MethodologyPanel from './MethodologyPanel'
 
 function StatCard({ label, value, sub, accent }: { label: string; value: string; sub?: string; accent: string }) {
   return (
@@ -41,7 +42,16 @@ function ImpactPanel({ summary }: { summary: ImpactSummary | null }) {
           accent="text-sky-600"
         />
       </div>
-      <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm sm:grid-cols-3">
+        <div>
+          <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Needs filled</p>
+          <p className="mt-1 text-slate-700">
+            <span className="font-semibold">{summary.needs_filled}</span> of {summary.needs_posted} posted needs have a
+            committed exchange
+            {summary.median_committed_distance_km !== null &&
+              `, median ${fmt(summary.median_committed_distance_km, 1)} km`}
+          </p>
+        </div>
         <div>
           <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Committed (accepted + completed)</p>
           <p className="mt-1 text-slate-700">
@@ -109,6 +119,7 @@ export default function Dashboard() {
   return (
     <div className="space-y-6">
       <ImpactPanel summary={summary} />
+      <MethodologyPanel />
 
       <div>
         <h2 className="mb-3 text-sm font-semibold text-slate-700">All matches, ranked by fit</h2>
