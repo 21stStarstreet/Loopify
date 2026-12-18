@@ -105,6 +105,7 @@ class MatchDetail(MatchOut):
     supplier: BusinessOut
     consumer: BusinessOut
     reasons: list[str] = []
+    compliance_note: Optional[str] = None
 
 
 class ScreeningEntry(BaseModel):

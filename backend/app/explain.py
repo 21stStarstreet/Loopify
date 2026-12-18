@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from app.impact import to_tons
 from app.models import Match
+from app.taxonomy import compliance_note
 
 
 def _label(category) -> str:
@@ -53,6 +54,10 @@ def explain_match(match: Match) -> list[str]:
 
     if match.quality_note:
         reasons.append(f"Ranked down: {match.quality_note}.")
+
+    note = compliance_note(material.category)
+    if note:
+        reasons.append(note)
 
     reasons.append(
         f"Keeps {match.tons_diverted:g} t out of disposal, saving a net {match.estimated_co2e_saved_kg:,.0f} kg CO2e "

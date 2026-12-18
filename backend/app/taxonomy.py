@@ -80,3 +80,25 @@ def rule_compatibility_score(material_category: C, need_category: C) -> float:
 def compatible_categories(material_category: C) -> set[C]:
     """All need-categories a given material category can be matched against."""
     return set(COMPATIBILITY.get(material_category, {}).keys())
+
+
+# Categories whose movement is regulated as hazardous (or specially
+# controlled) waste. Loopify still matches them, because licensed
+# recovery is exactly the right outcome for these streams, but flags every
+# such match so neither side treats it as an ordinary hand-over.
+REGULATED_CATEGORIES: dict[C, str] = {
+    C.CHEMICAL: (
+        "Regulated stream: used solvents and similar chemical waste must be moved by a licensed "
+        "carrier to a licensed recovery facility (in Turkey, under the Waste Management Regulation). "
+        "Confirm both parties' licenses before accepting."
+    ),
+    C.ELECTRONIC: (
+        "Regulated stream: waste electrical and electronic equipment must go to an authorized "
+        "e-waste treatment facility (in Turkey, under the WEEE regulation). "
+        "Confirm the receiver's authorization before accepting."
+    ),
+}
+
+
+def compliance_note(category: C) -> str | None:
+    return REGULATED_CATEGORIES.get(category)
