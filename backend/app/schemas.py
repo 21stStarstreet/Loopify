@@ -119,10 +119,12 @@ class ScreeningEntry(BaseModel):
     distance_km: Optional[float] = None
     final_score: Optional[float] = None
     semantic_score: Optional[float] = None
+    raw_similarity: Optional[float] = None
 
 
 class ScreeningReport(BaseModel):
     need_id: int
+    similarity_backend: str
     screened: int
     proposed: int
     ruled_out: dict[str, int]

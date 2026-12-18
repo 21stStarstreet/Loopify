@@ -295,6 +295,7 @@ def evaluate_pair(material: Material, need: MaterialNeed, supplier: Business, co
         WEIGHT_SEMANTIC * semantic + WEIGHT_PROXIMITY * proximity + WEIGHT_QUANTITY_FIT * quantity_fit
     )
     scores = {
+        "raw_similarity": round(raw, 4),
         "rule_score": round(rule_score, 4),
         "semantic_score": round(semantic, 4),
         "proximity_score": round(proximity, 4),
@@ -326,7 +327,7 @@ def evaluate_pair(material: Material, need: MaterialNeed, supplier: Business, co
         impact=estimate_impact(material.category, exchanged_tons, "ton", distance_km),
         similarity_backend=backend,
         quality_note=quality_note,
-        **scores,
+        **{k: v for k, v in scores.items() if k != "raw_similarity"},
     )
     return PairEvaluation(
         material, need, True, "match", "Proposed match",

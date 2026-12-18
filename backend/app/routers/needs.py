@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app import models, schemas
 from app.database import get_db
-from app.matching import find_matches_for_need, persist_match, screen_need
+from app.matching import find_matches_for_need, persist_match, screen_need, similarity_backend
 
 router = APIRouter(prefix="/needs", tags=["needs"])
 
@@ -106,6 +106,7 @@ def screening(need_id: int, db: Session = Depends(get_db)):
 
     return schemas.ScreeningReport(
         need_id=need.id,
+        similarity_backend=similarity_backend(),
         screened=len(evaluations),
         proposed=sum(e.accepted for e in evaluations),
         ruled_out=ruled_out,
@@ -119,6 +120,7 @@ def screening(need_id: int, db: Session = Depends(get_db)):
                 distance_km=e.distance_km,
                 final_score=e.scores.get("final_score"),
                 semantic_score=e.scores.get("semantic_score"),
+                raw_similarity=e.scores.get("raw_similarity"),
             )
             for e in evaluations
         ],
