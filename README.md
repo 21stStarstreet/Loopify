@@ -55,8 +55,8 @@ flowchart LR
     F -- no --> R1[Ruled out:\nincompatible category]
     F -- yes --> D{Within the buyer's\nmax distance?}
     D -- no --> R2[Ruled out:\ntoo far]
-    D -- yes --> S[Description fit\nmultilingual embeddings\nor char n-gram TF-IDF]
-    S --> G{Fit above floor?}
+    D -- yes --> S[Description fit\nchar n-gram evidence\n+ multilingual embedding]
+    S --> G{Enough descriptive\nevidence?}
     G -- no --> R3[Ruled out:\nnot what the buyer needs]
     G -- yes --> P[Score = compatibility x\n0.50 fit + 0.25 proximity\n+ 0.25 quantity fit\nx purity check]
     P --> T{Score above\nthreshold?}
@@ -73,12 +73,20 @@ flowchart LR
 - **Description fit** is what category can't capture: an activated-carbon
   maker and a biogas plant both post "organic" needs, but one wants hard
   apricot shells and the other wet fruit pulp. Listings are written in
-  Turkish, so Loopify uses a multilingual sentence-embedding model
-  (`paraphrase-multilingual-MiniLM-L12-v2`), loaded in the background so the
-  first-run download never blocks a request. Until it is ready, or on an
-  offline machine, a character n-gram TF-IDF backend is used; it copes with
-  Turkish suffixes far better than word-level TF-IDF. Each backend's raw
-  similarity is calibrated to a 0-1 fit (`backend/app/matching.py`).
+  Turkish, so the lexical signal is character n-gram TF-IDF, which copes
+  with Turkish suffixes far better than word-level TF-IDF. A multilingual
+  sentence-embedding model (`paraphrase-multilingual-MiniLM-L12-v2`) is
+  loaded in the background and blended into the ranking.
+- **What we measured about embeddings.** On live screening data from the
+  demo region, the embedding model scored topical similarity rather than
+  suitability: for a furniture workshop's hardwood need it rated sawdust at
+  0.77 and broken pallets at 0.74, while rating a genuinely suitable pair
+  (LDPE film for a PE recycler) at only 0.49. No threshold separates those,
+  so the embedding does not decide on its own whether a pair is proposed.
+  The lexical signal does (it separates all 23 hand-labeled pairs in
+  `backend/app/evaluate.py`), and the embedding refines the ranking and
+  admits near-paraphrases, such as the same material described in two
+  languages.
 - **Purity check** (`backend/app/quality.py`): embeddings are weak at negation
   and at small, decisive details. When a buyer asks for clean or unmixed
   input and a listing mentions oil residue or mixed material, the match is

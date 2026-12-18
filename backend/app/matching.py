@@ -11,8 +11,8 @@ be reasoned about, explained to a user, and debugged on its own:
 2. Description fit. Category alone is too coarse: an activated-carbon maker
    and a biogas plant both post ORGANIC needs, but one wants hard apricot
    shells and the other wants wet fruit pulp. The free-text descriptions are
-   compared semantically and the raw similarity is calibrated to a 0-1
-   "description fit". A pair whose description fit falls below a floor is
+   compared (see "Semantic signals" below) and calibrated to a 0-1
+   "description fit". A pair without enough descriptive evidence is
    rejected as a mismatch, even when the category matches.
 
 3. Ranking. Survivors are ranked by
@@ -30,13 +30,15 @@ be reasoned about, explained to a user, and debugged on its own:
 Every rejection carries a machine-readable code and a human-readable reason,
 so the UI can show not only what matched but what was ruled out and why.
 
-Listings on Loopify are written by local businesses in their own language
-(Turkish, in the demo region), so the semantic layer is multilingual:
-- primary: a multilingual sentence-embedding model;
-- fallback: character n-gram TF-IDF, which needs no download and copes far
-  better with Turkish suffixes than word-level TF-IDF ("talaşı", "talaş").
-Each backend's raw similarity has a different scale, so each has its own
-calibration range, documented below and checked by app/evaluate.py.
+Semantic signals. Listings are written by local businesses in their own
+language (Turkish, in the demo region):
+- character n-gram TF-IDF, which needs no download and copes far better with
+  Turkish suffixes than word-level TF-IDF ("talaşı", "talaş"); this lexical
+  signal decides whether a pair has enough descriptive evidence;
+- a multilingual sentence-embedding model, when available, which refines the
+  ranking and admits near-paraphrases across languages. Why it does not
+  gate on its own is documented next to SEMANTIC_CALIBRATION, and both are
+  checked by app/evaluate.py.
 """
 
 from __future__ import annotations
@@ -78,16 +80,30 @@ MIN_DESCRIPTION_FIT = 0.18
 # Minimum final score for a pair to be proposed.
 MIN_FINAL_SCORE = 0.30
 
-# Raw-similarity calibration per backend: (raw value treated as "no
-# relationship", raw value treated as "clearly the same thing"). Raw scores
-# are mapped linearly onto 0-1 between these and clipped. The TF-IDF range
-# was measured on the labeled pairs in app/evaluate.py; the embedding range
-# follows the typical cosine spread of the multilingual MiniLM model (unrelated
-# sentences ~0.1-0.25, paraphrases ~0.7+) and is verified by the same script.
+# Raw-similarity calibration per signal: (raw value treated as "no
+# relationship", raw value treated as "clearly the same thing"), mapped
+# linearly onto 0-1 and clipped. Both ranges were measured on the labeled
+# pairs in app/evaluate.py and on live screening data from the demo region.
 SEMANTIC_CALIBRATION: dict[str, tuple[float, float]] = {
-    "embeddings": (0.20, 0.65),
     "tfidf": (0.03, 0.30),
+    "embeddings": (0.45, 0.85),
 }
+
+# How the two signals combine when the embedding model is available.
+#
+# Measured finding: on Turkish industrial listings, the multilingual MiniLM
+# model scores topical similarity, not suitability. Within one category it
+# rates unsuitable inputs about as high as suitable ones (for a furniture
+# workshop's hardwood need: sawdust 0.77, broken pallets 0.74), and some
+# clearly suitable pairs low (LDPE film for a PE recycler: 0.49). No
+# threshold separates those. The character n-gram signal does separate them
+# on every labeled pair. So the lexical signal decides whether a pair is
+# proposed, and the embedding only refines the ranking, with one exception:
+# a near-paraphrase embedding score (e.g. the same material described in two
+# different languages, where n-grams cannot overlap) also lets a pair through.
+LEXICAL_WEIGHT = 0.7
+EMBEDDING_WEIGHT = 0.3
+EMBEDDING_PARAPHRASE_RAW = 0.88
 
 # ---------------------------------------------------------------------------
 # Embedding model: loaded in the background, never blocks a request
@@ -164,7 +180,7 @@ def get_embedder(wait_seconds: float = 0.0):
 def similarity_backend() -> str:
     """Which semantic backend scores are currently computed with."""
     if _embedder_state == "ready":
-        return "embeddings"
+        return "hybrid"
     if _embedder_state == "loading":
         return "tfidf (embedding model loading)"
     return "tfidf"
@@ -201,24 +217,42 @@ def _tfidf_similarity(text_a: str, text_b: str) -> float:
     return max(0.0, float(cosine_similarity(matrix[0], matrix[1])[0][0]))
 
 
-def raw_semantic_similarity(text_a: str, text_b: str) -> tuple[float, str]:
-    """Raw similarity and the backend that produced it."""
+def _embedding_similarity(text_a: str, text_b: str) -> Optional[float]:
     model = get_embedder()
     if model is None:
-        return _tfidf_similarity(text_a, text_b), "tfidf"
+        return None
     embeddings = model.encode([text_a, text_b], normalize_embeddings=True)
-    return max(0.0, float(np.dot(embeddings[0], embeddings[1]))), "embeddings"
+    return max(0.0, float(np.dot(embeddings[0], embeddings[1])))
 
 
-def calibrate(raw: float, backend: str) -> float:
-    low, high = SEMANTIC_CALIBRATION[backend]
+def calibrate(raw: float, signal: str) -> float:
+    low, high = SEMANTIC_CALIBRATION[signal]
     return max(0.0, min(1.0, (raw - low) / (high - low)))
+
+
+@dataclass
+class DescriptionFit:
+    fit: float  # 0-1, used for ranking
+    passes: bool  # whether the descriptions are similar enough to propose at all
+    lexical: float  # raw character n-gram cosine
+    embedding: Optional[float]  # raw embedding cosine, None if the model isn't loaded
+    backend: str  # "hybrid" or "tfidf"
+
+
+def description_fit(material_text: str, need_text: str) -> DescriptionFit:
+    lexical = _tfidf_similarity(material_text, need_text)
+    lexical_fit = calibrate(lexical, "tfidf")
+    embedding = _embedding_similarity(material_text, need_text)
+    if embedding is None:
+        return DescriptionFit(lexical_fit, lexical_fit >= MIN_DESCRIPTION_FIT, lexical, None, "tfidf")
+    fit = LEXICAL_WEIGHT * lexical_fit + EMBEDDING_WEIGHT * calibrate(embedding, "embeddings")
+    passes = lexical_fit >= MIN_DESCRIPTION_FIT or embedding >= EMBEDDING_PARAPHRASE_RAW
+    return DescriptionFit(fit, passes, lexical, embedding, "hybrid")
 
 
 def semantic_similarity(text_a: str, text_b: str) -> float:
     """Calibrated 0-1 description fit between two texts."""
-    raw, backend = raw_semantic_similarity(text_a, text_b)
-    return calibrate(raw, backend)
+    return description_fit(text_a, text_b).fit
 
 
 def quantity_fit_score(offered_value: float, offered_unit: str, needed_value: float, needed_unit: str) -> float:
@@ -284,8 +318,9 @@ def evaluate_pair(material: Material, need: MaterialNeed, supplier: Business, co
 
     material_text = _text_for_embedding(material.category.value, material.subcategory, material.description)
     need_text = _text_for_embedding(need.category.value, need.subcategory, need.description)
-    raw, backend = raw_semantic_similarity(material_text, need_text)
-    semantic = calibrate(raw, backend)
+    described = description_fit(material_text, need_text)
+    semantic = described.fit
+    backend = described.backend
     proximity = max(0.0, min(1.0, 1.0 - distance_km / need.max_distance_km))
     quantity_fit = quantity_fit_score(
         material.quantity_value, material.quantity_unit, need.quantity_value, need.quantity_unit
@@ -295,7 +330,8 @@ def evaluate_pair(material: Material, need: MaterialNeed, supplier: Business, co
         WEIGHT_SEMANTIC * semantic + WEIGHT_PROXIMITY * proximity + WEIGHT_QUANTITY_FIT * quantity_fit
     )
     scores = {
-        "raw_similarity": round(raw, 4),
+        "raw_similarity": round(described.embedding if described.embedding is not None else described.lexical, 4),
+        "lexical_similarity": round(described.lexical, 4),
         "rule_score": round(rule_score, 4),
         "semantic_score": round(semantic, 4),
         "proximity_score": round(proximity, 4),
@@ -303,7 +339,7 @@ def evaluate_pair(material: Material, need: MaterialNeed, supplier: Business, co
         "final_score": round(final_score, 4),
     }
 
-    if semantic < MIN_DESCRIPTION_FIT:
+    if not described.passes:
         return PairEvaluation(
             material, need, False, "description_mismatch",
             "The category could fit, but the listing doesn't describe the input this buyer is asking for",
@@ -327,7 +363,7 @@ def evaluate_pair(material: Material, need: MaterialNeed, supplier: Business, co
         impact=estimate_impact(material.category, exchanged_tons, "ton", distance_km),
         similarity_backend=backend,
         quality_note=quality_note,
-        **{k: v for k, v in scores.items() if k != "raw_similarity"},
+        **{k: v for k, v in scores.items() if k not in ("raw_similarity", "lexical_similarity")},
     )
     return PairEvaluation(
         material, need, True, "match", "Proposed match",

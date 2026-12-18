@@ -2,8 +2,9 @@
 
 A small set of (need, material) description pairs from the demo region,
 each labeled by hand as a sensible input ("good") or not ("bad"). For the
-active backend it prints the raw similarity, the calibrated description fit,
-and whether the description-fit gate accepts the pair, then the accuracy.
+active backend it prints the lexical and embedding similarities, the
+combined description fit, and whether the pair would be proposed, then the
+accuracy.
 
 This is a calibration and regression check, not a held-out evaluation: the
 TF-IDF calibration range was chosen on these pairs. Its main use is to verify
@@ -15,14 +16,7 @@ the embedding calibration on a machine where the model can be downloaded:
 
 from __future__ import annotations
 
-from app.matching import (
-    MIN_DESCRIPTION_FIT,
-    SEMANTIC_CALIBRATION,
-    _text_for_embedding,
-    calibrate,
-    get_embedder,
-    raw_semantic_similarity,
-)
+from app.matching import _text_for_embedding, description_fit, get_embedder
 from app.seed_data import MATERIALS, NEEDS
 
 # (need key, material key, is a sensible input)
@@ -61,25 +55,20 @@ def _text(entry) -> str:
 def run(wait_for_model_seconds: float = 600) -> float:
     get_embedder(wait_seconds=wait_for_model_seconds)
     correct = 0
-    backend_used = None
-    print(f"{'need':18} {'material':22} {'label':5} {'raw':>6} {'fit':>5}  verdict")
+    backend = "tfidf"
+    print(f"{'need':18} {'material':22} {'label':5} {'lexical':>7} {'embed':>6} {'fit':>5}  verdict")
     for need_key, material_key, good in LABELED_PAIRS:
-        raw, backend = raw_semantic_similarity(_text(MATERIALS[material_key]), _text(NEEDS[need_key]))
-        backend_used = backend
-        fit = calibrate(raw, backend)
-        accepted = fit >= MIN_DESCRIPTION_FIT
-        ok = accepted == good
+        d = description_fit(_text(MATERIALS[material_key]), _text(NEEDS[need_key]))
+        backend = d.backend
+        ok = d.passes == good
         correct += ok
+        embed = f"{d.embedding:6.3f}" if d.embedding is not None else f"{'-':>6}"
         print(
-            f"{need_key:18} {material_key:22} {'good' if good else 'bad':5} {raw:6.3f} {fit:5.2f}  "
-            f"{'accept' if accepted else 'reject'}{'' if ok else '   <-- WRONG'}"
+            f"{need_key:18} {material_key:22} {'good' if good else 'bad':5} {d.lexical:7.3f} {embed} {d.fit:5.2f}  "
+            f"{'accept' if d.passes else 'reject'}{'' if ok else '   <-- WRONG'}"
         )
     accuracy = correct / len(LABELED_PAIRS)
-    low, high = SEMANTIC_CALIBRATION[backend_used]
-    print(
-        f"\nbackend={backend_used}  calibration=({low}, {high})  gate={MIN_DESCRIPTION_FIT}  "
-        f"accuracy={correct}/{len(LABELED_PAIRS)} ({accuracy:.0%})"
-    )
+    print(f"\nbackend={backend}  accuracy={correct}/{len(LABELED_PAIRS)} ({accuracy:.0%})")
     return accuracy
 
 
