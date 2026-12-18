@@ -88,6 +88,7 @@ export interface Match {
   quantity_fit_score: number
   final_score: number
   distance_km: number
+  tons_diverted: number
   estimated_transport_cost_usd: number
   estimated_disposal_cost_avoided_usd: number
   estimated_co2e_saved_kg: number
@@ -102,13 +103,19 @@ export interface MatchDetail extends Match {
   consumer: Business
 }
 
+export interface ImpactTotals {
+  matches: number
+  tons_diverted: number
+  co2e_saved_kg: number
+  disposal_cost_avoided_usd: number
+  transport_cost_usd: number
+}
+
 export interface ImpactSummary {
-  total_matches: number
-  total_co2e_saved_kg: number
-  total_disposal_cost_avoided_usd: number
-  total_transport_cost_usd: number
-  completed_matches: number
-  completed_co2e_saved_kg: number
+  candidate_matches: number
+  potential: ImpactTotals
+  committed: ImpactTotals
+  realized: ImpactTotals
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {

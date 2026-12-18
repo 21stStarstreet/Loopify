@@ -2,11 +2,63 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, type ImpactSummary, type MatchDetail } from '../api'
 import MatchCard from './MatchCard'
 
-function StatCard({ label, value, accent }: { label: string; value: string; accent: string }) {
+function StatCard({ label, value, sub, accent }: { label: string; value: string; sub?: string; accent: string }) {
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
       <p className="text-xs font-medium uppercase tracking-wide text-slate-400">{label}</p>
       <p className={`mt-1 text-3xl font-bold ${accent}`}>{value}</p>
+      {sub && <p className="mt-1 text-xs text-slate-500">{sub}</p>}
+    </div>
+  )
+}
+
+function fmt(n: number, digits = 0) {
+  return n.toLocaleString(undefined, { maximumFractionDigits: digits })
+}
+
+function ImpactPanel({ summary }: { summary: ImpactSummary | null }) {
+  if (!summary) return null
+  const { potential, committed, realized } = summary
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <StatCard
+          label="Tons diverted (potential)"
+          value={fmt(potential.tons_diverted, 1)}
+          sub={`${potential.matches} non-conflicting matches out of ${summary.candidate_matches} candidates`}
+          accent="text-slate-800"
+        />
+        <StatCard
+          label="CO2e saved (potential)"
+          value={`${fmt(potential.co2e_saved_kg)} kg`}
+          sub="net of transport emissions"
+          accent="text-emerald-600"
+        />
+        <StatCard
+          label="Disposal cost avoided (potential)"
+          value={`$${fmt(potential.disposal_cost_avoided_usd)}`}
+          sub={`transport cost $${fmt(potential.transport_cost_usd)}`}
+          accent="text-sky-600"
+        />
+      </div>
+      <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm sm:grid-cols-2">
+        <div>
+          <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Committed (accepted + completed)</p>
+          <p className="mt-1 text-slate-700">
+            <span className="font-semibold">{committed.matches}</span> matches,{' '}
+            <span className="font-semibold">{fmt(committed.tons_diverted, 1)} t</span>,{' '}
+            <span className="font-semibold text-emerald-700">{fmt(committed.co2e_saved_kg)} kg CO2e</span>
+          </p>
+        </div>
+        <div>
+          <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Realized (completed exchanges)</p>
+          <p className="mt-1 text-slate-700">
+            <span className="font-semibold">{realized.matches}</span> matches,{' '}
+            <span className="font-semibold">{fmt(realized.tons_diverted, 1)} t</span>,{' '}
+            <span className="font-semibold text-emerald-700">{fmt(realized.co2e_saved_kg)} kg CO2e</span>
+          </p>
+        </div>
+      </div>
     </div>
   )
 }
@@ -56,19 +108,7 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <StatCard label="Matches made" value={String(summary?.total_matches ?? 0)} accent="text-slate-800" />
-        <StatCard
-          label="CO2e saved"
-          value={`${(summary?.total_co2e_saved_kg ?? 0).toLocaleString()} kg`}
-          accent="text-emerald-600"
-        />
-        <StatCard
-          label="Disposal cost avoided"
-          value={`$${(summary?.total_disposal_cost_avoided_usd ?? 0).toLocaleString()}`}
-          accent="text-sky-600"
-        />
-      </div>
+      <ImpactPanel summary={summary} />
 
       <div>
         <h2 className="mb-3 text-sm font-semibold text-slate-700">All matches, ranked by fit</h2>
