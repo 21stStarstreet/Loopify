@@ -6,7 +6,7 @@ React, TypeScript, Vite, Tailwind CSS, Leaflet.
 
 ```bash
 npm install
-cp .env.local.example .env.local   # optional: VITE_API_BASE, defaults to http://localhost:8000
+# API calls go to /api, proxied to http://127.0.0.1:8000 by the dev server
 npm run dev                        # http://localhost:5173
 ```
 

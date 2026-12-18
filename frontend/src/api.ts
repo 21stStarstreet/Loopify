@@ -1,6 +1,8 @@
 // Typed client for the Loopify API. Mirrors backend/app/schemas.py.
 
-const API_BASE = import.meta.env.VITE_API_BASE ?? 'http://localhost:8000'
+// Same-origin /api by default (proxied to the backend by the Vite dev
+// server); set VITE_API_BASE to call a backend on another origin.
+const API_BASE = import.meta.env.VITE_API_BASE ?? '/api'
 
 export type MaterialCategory =
   | 'wood'
