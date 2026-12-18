@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, type Business, type Material, type MaterialNeed, type MatchDetail } from '../api'
-import MatchCard from './MatchCard'
+import MatchCard, { applyMatchUpdate } from './MatchCard'
 import ScreeningPanel from './ScreeningPanel'
 
 interface Props {
@@ -61,7 +61,7 @@ export default function BusinessView({ businesses }: Props) {
   }, [businessId])
 
   function handleStatusChange(updated: MatchDetail) {
-    setMatches((prev) => prev.map((m) => (m.id === updated.id ? updated : m)))
+    setMatches((prev) => applyMatchUpdate(prev, updated))
   }
 
   const business = businesses.find((b) => b.id === businessId)

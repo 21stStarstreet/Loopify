@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { api, MATERIAL_CATEGORIES, MATERIAL_CONDITIONS, type Business, type Material, type MatchDetail } from '../api'
 import BusinessPicker from './BusinessPicker'
-import MatchCard from './MatchCard'
+import MatchCard, { applyMatchUpdate } from './MatchCard'
 
 interface Props {
   businesses: Business[]
@@ -217,7 +217,7 @@ export default function MaterialForm({ businesses, onBusinessCreated, onCreated 
                 key={m.id}
                 match={m}
                 onStatusChange={(updated) =>
-                  setResults((prev) => prev?.map((r) => (r.id === updated.id ? updated : r)) ?? prev)
+                  setResults((prev) => (prev ? applyMatchUpdate(prev, updated) : prev))
                 }
               />
             ))}

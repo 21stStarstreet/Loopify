@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, type ImpactSummary, type ImpactTotals, type MatchDetail, type MatchStatus } from '../api'
-import MatchCard, { STATUS_LABEL, STATUS_SWATCH } from './MatchCard'
+import MatchCard, { applyMatchUpdate, STATUS_LABEL, STATUS_SWATCH } from './MatchCard'
 import MethodologyPanel from './MethodologyPanel'
 import { fmt, money } from '../format'
 
@@ -80,7 +80,7 @@ export default function Dashboard() {
   }, [refresh])
 
   function handleStatusChange(updated: MatchDetail) {
-    setMatches((prev) => prev.map((m) => (m.id === updated.id ? updated : m)))
+    setMatches((prev) => applyMatchUpdate(prev, updated))
     api.impactSummary().then(setSummary).catch(() => {})
   }
 

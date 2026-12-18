@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { api, MATERIAL_CATEGORIES, type Business, type MatchDetail } from '../api'
 import BusinessPicker from './BusinessPicker'
-import MatchCard from './MatchCard'
+import MatchCard, { applyMatchUpdate } from './MatchCard'
 import { UNITS } from './MaterialForm'
 import ScreeningPanel from './ScreeningPanel'
 
@@ -204,7 +204,7 @@ export default function NeedForm({ businesses, onBusinessCreated }: Props) {
                   key={m.id}
                   match={m}
                   onStatusChange={(updated) =>
-                    setResults((prev) => prev?.map((r) => (r.id === updated.id ? updated : r)) ?? prev)
+                    setResults((prev) => (prev ? applyMatchUpdate(prev, updated) : prev))
                   }
                 />
               ))}

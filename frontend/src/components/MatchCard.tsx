@@ -26,6 +26,21 @@ const ROUTE_STYLE: Record<MatchStatus, string> = {
   declined: 'border-dotted border-rule',
 }
 
+/**
+ * Merge a status change into a list of matches. Accepting or delivering one
+ * match changes its material's and need's status, which every other match
+ * sharing that material or need must reflect too.
+ */
+export function applyMatchUpdate(list: MatchDetail[], updated: MatchDetail): MatchDetail[] {
+  return list.map((m) => {
+    if (m.id === updated.id) return updated
+    let next = m
+    if (m.need_id === updated.need_id) next = { ...next, need: updated.need }
+    if (m.material_id === updated.material_id) next = { ...next, material: updated.material }
+    return next
+  })
+}
+
 function formatTons(t: number) {
   return `${fmt(t, 2)} t`
 }
@@ -59,7 +74,17 @@ export default function MatchCard({ match, onStatusChange }: Props) {
   }
 
   const material = match.material.subcategory ?? match.material.category.replace('_', ' ')
-  const canAct = onStatusChange && (match.status === 'proposed' || match.status === 'accepted')
+  // A proposal can only be acted on while both listings are still open;
+  // otherwise one side is already promised to another exchange.
+  const listingsOpen = match.material.status === 'listed' && match.need.status === 'listed'
+  const unavailable =
+    match.status === 'proposed' && !listingsOpen
+      ? match.need.status !== 'listed'
+        ? 'This need is already filled by another exchange.'
+        : 'This material is already promised to another exchange.'
+      : null
+  const canAct =
+    onStatusChange && ((match.status === 'proposed' && listingsOpen) || match.status === 'accepted')
 
   return (
     <article className={`panel ${match.status === 'declined' ? 'opacity-60' : ''}`}>
@@ -144,8 +169,9 @@ export default function MatchCard({ match, onStatusChange }: Props) {
       </dl>
 
       {/* Actions and reasoning */}
-      {(canAct || match.reasons?.length > 0) && (
+      {(canAct || unavailable || match.reasons?.length > 0) && (
         <div className="flex flex-wrap items-center gap-3 border-t border-rule-soft px-5 py-3">
+          {unavailable && <p className="text-sm text-ink-soft">{unavailable}</p>}
           {canAct && match.status === 'proposed' && (
             <>
               <button type="button" disabled={updating} onClick={() => transition('accepted')} className="btn-copper px-3 py-1.5 text-sm">
